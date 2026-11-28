@@ -24,7 +24,7 @@ Write a Jira issue body from the settled scope, and register it, or update an ex
     - Use the type the template names: `작업` for development, non-development, and meetings; `버그` for a bug (`jira-guide.md` > `3`·`5`·`6`·`7`). Do not create a subtask (Subtask) unless the user explicitly asks for one (`jira-guide.md` > `4. 하위 작업 (Subtask)`).
     - When updating an existing subtask, confirm its parent issue key and check that the parent issue exists.
 3. **Fill the fields and write the body.**
-    - Fill every field in `jira-guide.md` > `2. 필드 규칙`. The reporter is the PM. The priority is Medium for a `작업`; for a `버그`, use the severity table (`jira-guide.md` > `5`). Do not set a sprint.
+    - Fill every field in `jira-guide.md` > `2. 필드 규칙`.
     - Write only the settled scope. Do not write implementation choices that are not decided.
     - Put reference document locations and prerequisite issues in the reference and dependency fields.
     - Leave values not in the inputs (due date, assignee, issue keys) empty, and list them as questions outside the body.

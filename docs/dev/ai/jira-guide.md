@@ -1,6 +1,6 @@
 # Jira 이슈 작성 가이드
 
-> 담당: AI 협업 도구 · 최종 수정: 2026-11-28
+> 담당: AI 협업 도구 · 최종 수정: 2026-11-29
 > 출처: Jira 이슈 작성 양식 (Notion)
 
 Jira 이슈를 쓸 때 아래 양식을 복사해서 설명란에 붙여 넣는다. 안 쓰는 항목은 지워도 된다. 개발이든 아니든 양식을 기준으로 쓴다.
@@ -355,7 +355,7 @@ ADF 변환 규칙 (AI가 등록할 때)
 | `` `코드` `` | `text` + `code` mark |
 
 - 등록 후 이슈를 다시 조회해 필드 값과 체크리스트 항목 수가 초안과 같은지 확인한다.
-    - 조회할 때 필드(`summary` · `assignee` · `reporter` · `priority` · `labels` · `duedate` · `parent` · `description`)를 지정한다. 
+    - 조회할 때 필드(`summary` · `assignee` · `reporter` · `priority` · `labels` · `duedate` · `parent` · `description`)를 지정한다.
     - 지정하지 않으면 우선순위 등이 `None`으로 보일 수 있다.
 
 요청 예시
