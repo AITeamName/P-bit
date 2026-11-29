@@ -4,6 +4,8 @@
 # 1단계: 빌드 — Gradle로 실행 가능한 jar를 만든다 (테스트는 CI에서 이미 돌리므로 생략)
 FROM eclipse-temurin:17-jdk AS build
 WORKDIR /app
+# Docker 빌드에서만 Google의 Maven Central 미러를 먼저 쓴다 (Render 공유 IP 429 대응, 파일 안 설명 참고)
+COPY docker/maven-mirror.gradle /root/.gradle/init.d/maven-mirror.gradle
 COPY gradlew settings.gradle build.gradle ./
 COPY gradle ./gradle
 RUN chmod +x gradlew && ./gradlew --no-daemon dependencies > /dev/null
