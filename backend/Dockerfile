@@ -17,6 +17,5 @@ RUN useradd --system --uid 1001 spring
 COPY --from=build /app/build/libs/*.jar app.jar
 USER spring
 EXPOSE 8080
-# 컨테이너 메모리 한도의 70%까지만 힙으로 쓴다 (Render 무료 512MB 대비)
-ENV JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=70"
-ENTRYPOINT ["java", "-jar", "app.jar"]
+# 컨테이너 메모리 한도의 60%까지만 힙으로 쓴다 (Render 무료 512MB 대비, 메모리 그래프 보고 조정)
+ENV JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=60"
