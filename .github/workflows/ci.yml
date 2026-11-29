@@ -80,6 +80,8 @@ jobs:
       DB_USERNAME: pbit
       DB_PASSWORD: pbit
       JWT_SECRET: ci-only-dummy-secret-at-least-32-characters-long
+      GOOGLE_CLIENT_ID: ci-only-dummy-client-id
+      GOOGLE_CLIENT_SECRET: ci-only-dummy-client-secret
 
     steps:
       - uses: actions/checkout@v7
