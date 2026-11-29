@@ -39,6 +39,7 @@ public class User {
 	@Column(nullable = false, length = 10)
 	private AuthProvider provider;
 
+	// Google 회원 고유 ID(sub). 이메일 자체 가입자는 null
 	@Column(name = "provider_id", length = 100)
 	private String providerId;
 
@@ -78,11 +79,12 @@ public class User {
 	@Column(name = "deleted_at")
 	private Instant deletedAt;
 
-	private User(String email, String passwordHash, String nickname, AuthProvider provider, Instant now) {
+	private User(String email, String passwordHash, String nickname, AuthProvider provider, String providerId, Instant now) {
 		this.email = email;
 		this.passwordHash = passwordHash;
 		this.nickname = nickname;
 		this.provider = provider;
+		this.providerId = providerId;
 		this.onboardingCompleted = false;
 		this.language = "ko";
 		this.role = UserRole.USER;
@@ -92,7 +94,12 @@ public class User {
 
 	// 이메일 자체 가입. email·nickname은 정규화된 값을 받는다
 	public static User createLocal(String email, String passwordHash, String nickname, Instant now) {
-		return new User(email, passwordHash, nickname, AuthProvider.LOCAL, now);
+		return new User(email, passwordHash, nickname, AuthProvider.LOCAL, null, now);
+	}
+
+	// Google 가입. 비밀번호가 없다. email·nickname은 정규화된 값을 받는다
+	public static User createGoogle(String email, String providerId, String nickname, Instant now) {
+		return new User(email, null, nickname, AuthProvider.GOOGLE, providerId, now);
 	}
 
 	public boolean isDeleted() {
