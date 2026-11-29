@@ -26,6 +26,7 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import com.pbit.api.domain.auth.service.LoginResult;
 import com.pbit.api.domain.auth.service.OAuthExchangeService;
+import com.pbit.api.domain.auth.service.OAuthSignupService;
 import com.pbit.api.global.config.CorsConfig;
 import com.pbit.api.global.config.SecurityConfig;
 import com.pbit.api.global.error.BusinessException;
@@ -54,6 +55,10 @@ class OAuthExchangeControllerTest {
 
 	@MockitoBean
 	private OAuthExchangeService oAuthExchangeService;
+
+	// OAuthController 생성에 필요. 이 테스트에서는 쓰지 않는다
+	@MockitoBean
+	private OAuthSignupService oAuthSignupService;
 
 	@Test
 	void 교환에_성공하면_200과_토큰_본문_refresh_쿠키를_주고_브라우저_쿠키를_지운다() throws Exception {
