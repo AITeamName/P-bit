@@ -51,8 +51,8 @@ flowchart LR
 | DB (Neon) | 배포 없음 | Flyway가 Spring 기동 시 마이그레이션 실행 |
  
 > 배포 브랜치(`develop` vs `main`)와 Vercel 계정 소유자는 KAN-61에서 백엔드와 확정한다.
->
-> ### 백엔드(Render) 서비스 설정
+
+### 백엔드(Render) 서비스 설정
 
 | 항목 | 값 |
 | --- | --- |
