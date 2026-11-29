@@ -58,7 +58,7 @@
 | `TOKEN_INVALID` | Access 없음·위조·회원 없음 | 로그인 화면으로 |
 | `REFRESH_TOKEN_INVALID` | Refresh 없음·만료·폐기·이미 사용 | 로그인 화면으로 |
 | `INVALID_CREDENTIALS` | 로그인 이메일·비밀번호 불일치 | 로그인 폼에 `userMessage` 표시 |
-| `OAUTH_CODE_INVALID` | Google 로그인 code 없음·만료·이미 사용·다른 브라우저 | 로그인 화면으로 |
+| `OAUTH_CODE_INVALID` | Google 로그인 code를 서버가 모름·만료·이미 사용·다른 브라우저 | 로그인 화면으로 |
 | `SIGNUP_TOKEN_INVALID` | signupToken 위조·만료·이미 사용·다른 브라우저 | Google 로그인부터 다시 |
 
 - 여러 요청이 동시에 `TOKEN_EXPIRED`를 받으면 재발급은 한 번만 하고 나머지는 그 결과를 기다린다. Refresh는 한 번 쓰면 폐기되므로 동시에 두 번 부르면 하나는 `REFRESH_TOKEN_INVALID`가 된다.
@@ -127,7 +127,7 @@
 | `TOKEN_EXPIRED` | 401 | 로그인이 만료되었어요. | Access 만료 |
 | `TOKEN_INVALID` | 401 | 다시 로그인해주세요. | Access 없음·위조 |
 | `REFRESH_TOKEN_INVALID` | 401 | 다시 로그인해주세요. | Refresh 문제 |
-| `OAUTH_CODE_INVALID` | 401 | 다시 로그인해주세요. | exchange code 없음·만료(60초)·이미 사용·다른 브라우저 |
+| `OAUTH_CODE_INVALID` | 401 | 다시 로그인해주세요. | 모르는 exchange code·만료(60초)·이미 사용·다른 브라우저 |
 | `SIGNUP_TOKEN_INVALID` | 401 | 가입 시간이 지났어요. 다시 시도해주세요. | signupToken 위조·만료(10분)·이미 사용·다른 브라우저 |
 | `FORBIDDEN` | 403 | 접근 권한이 없어요. | 다른 사용자의 데이터 |
 | `NOT_FOUND` | 404 | 요청한 주소를 찾을 수 없어요. | 없는 경로 |
