@@ -38,7 +38,6 @@ public class SecurityConfig {
 						// refresh·logout은 Access Token이 만료된 상태에서도 부르므로 인증 없이 연다. 대상은 refresh 쿠키로 판단한다
 						.requestMatchers(HttpMethod.POST, "/api/v1/auth/signup", "/api/v1/auth/login",
 								"/api/v1/auth/refresh", "/api/v1/auth/logout").permitAll()
-						.requestMatchers("/oauth2/authorization/**", "/login/oauth2/code/**").permitAll()
 						.anyRequest().authenticated())
 				.addFilterBefore(new JwtAuthenticationFilter(jwtTokenProvider), UsernamePasswordAuthenticationFilter.class)
 				.exceptionHandling(exception -> exception
