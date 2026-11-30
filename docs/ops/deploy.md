@@ -1,6 +1,6 @@
 # 배포 절차 — CI/CD 파이프라인과 롤백
  
-> 담당: 클라우드(INFRA) · 최종 수정: 2026-11-29
+> 담당: 클라우드(INFRA) · 최종 수정: 2026-11-30
 > 인프라 구성은 `docs/dev/specs/architecture.md`, 환경변수는 `docs/ops/env.md` 참고.
  
 | 단계 | 상태 |
@@ -61,7 +61,7 @@ flowchart LR
 | Root Directory | `backend` |
 | Dockerfile Path | `backend/Dockerfile` |
 | Health Check Path | `/actuator/health` (로그인 없이 접근 가능, 서버 준비 여부 확인용) |
-| Instance | Free (0.1 CPU, 512MB). 사용이 없으면 잠들고, 첫 요청이 50초 이상 늦어질 수 있다 |
+| Instance | Free (0.1 CPU, 512MB). 사용이 없으면 잠든다. 잠든 뒤 첫 요청은 기동에 약 2~3분 걸리고, 그동안 `/api` 요청은 JSON 대신 Render 기동 화면(HTML)이나 시간 초과를 받는다 |
 | 환경변수 | Render → Environment. 키 목록은 `docs/ops/env.md` 1장 |
  
 ### 롤백
