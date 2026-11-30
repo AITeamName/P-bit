@@ -1,0 +1,22 @@
+// Docker 빌드 전용 Gradle init script (KAN-61)
+// Render 같은 공유 빌드 서버에서는 Maven Central이 429(Too Many Requests)를 돌려줄 때가 있어
+// Google의 Maven Central 미러를 먼저 보게 한다. Dockerfile이 이 파일을 ~/.gradle/init.d/에 복사할 때만 적용되므로
+// build.gradle·로컬 개발·CI에는 영향이 없다.
+// Gradle은 429 같은 오류에서는 다음 저장소로 넘어가지 않으므로 미러를 맨 앞에 둔다.
+
+def mirror = 'https://maven-central.storage-download.googleapis.com/maven2/'
+
+// 플러그인(plugins { } 블록)과 그 의존성을 받는 곳
+beforeSettings { settings ->
+    settings.pluginManagement.repositories {
+        maven { url = uri(mirror) }
+        gradlePluginPortal()
+    }
+}
+
+// 일반 의존성(dependencies { } 블록)을 받는 곳. build.gradle의 mavenCentral()보다 앞에 추가된다
+allprojects {
+    repositories {
+        maven { url = uri(mirror) }
+    }
+}
