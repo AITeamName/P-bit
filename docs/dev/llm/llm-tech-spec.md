@@ -21,7 +21,7 @@ AI 서버(`ai-server/`)를 무엇으로 만들고 왜 그렇게 골랐는지만 
 | --- | --- | --- |
 | 언어 / 런타임 | Python **3.12** | README 사전 요구사항(Python 3.12+)과 맞춘다 |
 | 패키지 관리 | uv | 로컬 실행 `uv run uvicorn src.main:app --reload --port 8001` (README) |
-| 품질 도구 | ruff(린트·포맷) · mypy(`src`) · pytest | PR 템플릿 검증 명령 기준. CI job은 코드가 생기면 추가 (deploy.md 1절) |
+| 품질 도구 | ruff(린트·포맷) · mypy(`src`) · pytest | PR 템플릿 검증 명령 기준. CI `ai` job이 같은 명령을 실행한다 (deploy.md 1절) |
 | 웹 프레임워크 | **FastAPI** | `pydantic v2` 기반 스키마 검증. 요청/응답 모델이 곧 인터페이스 명세 3장의 계약이다 |
 | ASGI 서버 | Uvicorn (`--workers 2`) | I/O 바운드(LLM 대기)라 워커 수보다 async 동시성이 중요하다. ⚠️ 워커 수는 2절 참고 |
 | 리버스 프록시 | Nginx | 타임아웃 상한(`proxy_read_timeout 30s`), 요청 크기 제한(`client_max_body_size 1m`) |
