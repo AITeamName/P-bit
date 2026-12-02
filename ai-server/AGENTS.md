@@ -8,7 +8,7 @@ Reference documents are written in Korean. Section titles below keep the Korean 
 
 ## 1. Stack and commands
 
-- Python (version undecided — `docs/dev/llm/llm-tech-spec.md` > 1. 스택), uv, FastAPI, Pydantic v2, Uvicorn
+- Python 3.12 (`docs/dev/llm/llm-tech-spec.md` > 1. 스택), uv, FastAPI, Pydantic v2, Uvicorn
 - Port 8001. Local run: `uv run --directory ai-server uvicorn src.main:app --reload --port 8001`
 
 Pre-commit routine (run from the repository root)
