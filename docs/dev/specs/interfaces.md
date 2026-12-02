@@ -1,7 +1,7 @@
 # 인터페이스 계약 — Spring Boot ↔ FastAPI
 
-> 담당: 백엔드 · LLM 파트 공동 — 양쪽 승인 후 확정 · 상태: 초안 · 작성일: 2026-11-14 · 최종 수정: 2026-11-19
-> 관련 이슈: KAN-66 · KAN-43
+> 담당: 백엔드 · LLM 파트 공동 — 양쪽 승인 후 확정 · 상태: 초안 · 작성일: 2026-11-14 · 최종 수정: 2026-12-02
+> 관련 이슈: KAN-66 · KAN-43 · KAN-85
 > 기준 문서: LLM 파트 기술 명세서 v1.0 · 백엔드 기술 기획서 v1.0
 
 ---
@@ -44,7 +44,7 @@ flowchart LR
 | **FastAPI는 DB에 직접 붙지 않는다** | 회차 간 비교(전이율·성장률·baseline)는 Spring Boot가 DB로 계산한다. AI 서버에 상태를 두면 익스텐션과 웹이 서로 다른 값을 보게 된다. |
 | **FastAPI는 `channel`을 판단에 쓰지 않는다** | 로깅 필드로만 전달받는다. 엔진 안에 사이드바/웹 분기를 넣으면 같은 사용자가 화면에 따라 다른 레벨을 받는다. |
 | **FastAPI는 한 번의 요청 안에서만 판단한다** | 한 번의 호출에 들어온 프롬프트 하나를 채점할 뿐이다. "지난번보다 나아졌는가"는 백엔드 질문이다. |
-| **AI 서버는 외부에 직접 노출하지 않는다** | 보안 그룹에서 Spring Boot(EC2 #1)만 허용한다. 익스텐션이 FastAPI를 직접 호출하지 않는다. 모든 요청은 `X-Internal-Token`으로 검증한다. |
+| **AI 서버는 외부에 직접 노출하지 않는다** | 보안 그룹에서 Spring Boot(EC2 #1)만 허용한다. 익스텐션이 FastAPI를 직접 호출하지 않는다. 모든 요청은 `X-Internal-Token`으로 검증한다 (`/health`·`/ready`는 제외, 3.2). |
 | **FastAPI는 snake_case·소문자 열거형을 유지한다** | 표기 변환은 Spring AI 연동 DTO 한 곳에서 한다 (7장). |
 | **`prompt_text`는 AI 서버 로그에 남기지 않는다** | 원문 보관은 DB 단일 창구다 (7.3). 검증 에러 응답에도 입력값을 되돌려 담지 않는다. |
 
@@ -141,7 +141,7 @@ sequenceDiagram
 | `GET` | `/v1/tasks/{domain}` | 도메인별 고정 진단 과제 문구 |
 | `POST` | `/v1/ambiguity/check` | 모호표현 검출만 단독 호출 (드릴다운 자유 입력 검증용, LLM 미사용) (3.12) |
 
-- `/health`·`/ready`의 `X-Internal-Token` 요구 여부는 미정이다 (헬스체크 주체가 토큰 없이 부를 수 있어야 함).
+- `/health`·`/ready`는 `X-Internal-Token` 없이 허용한다. 헬스체크 주체(Nginx·Docker)가 토큰 없이 부를 수 있어야 하기 때문이다. Spring의 `/actuator/health`도 인증 없이 허용한다 (9장 논의 사항 11).
 
 ### 3.3 `POST /v1/analyze`
 
@@ -249,7 +249,7 @@ sequenceDiagram
 | --- | --- |
 | `level` | `degraded`면 **`null`**이다. 레벨 이력 INSERT·사용자 레벨 갱신을 하지 않는다 (`model-design.md` 1.10) |
 | `level.mutable` | `mode=diagnose`일 때만 `true`. **`false`면 이 응답의 레벨로 사용자 레벨을 덮어쓰면 안 된다.** 연습·점검은 표시용이다 |
-| `level.measured_level` | `beginner` · `intermediate` · `advanced`. DB 표기 `LV1`~`LV3` 대응은 9장 논의 사항 2 |
+| `level.measured_level` | `beginner` · `intermediate` · `advanced` 세 값뿐이다. DB 표기는 `LV1` · `LV2` · `LV3`로 대응한다 (7.2, 9장 논의 사항 2) |
 | `level.next_level_threshold` | 연습 결과 화면의 `체크리스트 2/6 → 4/6 (다음 레벨 기준 4/6)` 표기에 그대로 쓴다 |
 | `axis_logging` | **저장만 한다.** 화면에 수치로 노출하지 않는다 (`model-design.md` 2.1) |
 | `meta.degraded` | `true`면 LLM 요소 판정이 실패한 것이다. `elements`·`level`·`metrics.fulfillment_rate`·`metrics.fulfilled_count`는 `null`, `ambiguity`와 `prompt_char_len`·`revision_count`만 들어 있다. 이벤트는 저장하되 성장 그래프 집계에서 제외 |
@@ -621,7 +621,7 @@ FastAPI는 LLM 호출을 내부에서 이미 재시도한다 (최대 2회, 0.5s 
 
 | 헤더 | 만드는 곳 | 규칙 |
 | --- | --- | --- |
-| `X-Internal-Token` | 환경변수 `AI_INTERNAL_TOKEN` (Spring·FastAPI 같은 이름·같은 값, 생성·보관: 클라우드 — `docs/ops/env.md` 1·2절) | 모든 요청에 포함. 불일치 시 FastAPI는 401 |
+| `X-Internal-Token` | 환경변수 `AI_INTERNAL_TOKEN` (Spring·FastAPI 같은 이름·같은 값, 생성·보관: 클라우드 — `docs/ops/env.md` 1·2절) | 모든 요청에 포함 (`/health`·`/ready`는 제외, 3.2). 불일치 시 FastAPI는 401 |
 | `X-Request-Id` | Spring (`RequestIdFilter`, UUID) | 클라이언트 요청 1건의 ID를 FastAPI까지 그대로 전파. FastAPI는 로그와 응답 `meta.request_id`에 기록. **요청 추적값의 기준은 헤더다** |
 | `Idempotency-Key` | 프론트 (UUID) | Spring은 받은 키를 그대로 전달한다. 새로 만들지 않는다 |
 - 헤더를 기준으로 하는 이유: 본문을 해석하기 전에 읽을 수 있어, 본문이 깨진 요청(400)도 로그에 ID가 남는다. 같은 값을 본문에 다시 두면 값이 어긋났을 때 기준이 애매해진다 (논의 사항 1).
@@ -724,7 +724,7 @@ FastAPI ── 60초 안에 같은 키면 같은 응답 반환 (3.11)
 | # | 내용 | 확인할 파트 | 상태 |
 | --- | --- | --- | --- |
 | 1 | 요청 본문의 `request_id`를 빼고 `X-Request-Id` 헤더만 쓰기 (응답 `meta.request_id`는 유지) | LLM | 확인 필요 |
-| 2 | 측정 레벨 값이 `beginner` · `intermediate` · `advanced` 세 개뿐인지. 맞으면 `LV1` · `LV2` · `LV3`에 대응 | LLM | 확인 필요 |
+| 2 | 측정 레벨 값이 `beginner` · `intermediate` · `advanced` 세 개뿐인지. 맞으면 `LV1` · `LV2` · `LV3`에 대응 | LLM | **확정** — 세 값뿐이다. `LV1` · `LV2` · `LV3`에 대응 (3.3, 7.2) |
 | 3 | 첫 요청이 처리 중일 때 같은 `Idempotency-Key`가 오면 기다렸다 같은 결과를 주는지, 새로 처리하는지 | LLM | 확인 필요 |
 | 4 | 내부 토큰 생성·보관 담당. 변수 이름이 Spring `AI_INTERNAL_TOKEN`, FastAPI `INTERNAL_TOKEN`으로 다르고 값은 같아야 한다 | LLM, 클라우드 | **확정** — 양쪽 모두 `AI_INTERNAL_TOKEN`, 생성·보관 클라우드 (5.1, `env.md` 1·2절) |
 | 5 | 재시도 버튼은 같은 키, 프롬프트 수정 후 재제출은 새 키 | 프론트 | 확인 필요 |
@@ -733,7 +733,7 @@ FastAPI ── 60초 안에 같은 키면 같은 응답 반환 (3.11)
 | 8 | **(LLM 제안 B) 멱등성 캐시 대상 + 재시도 키.** 실패 응답을 캐시하면 같은 키로 재시도해도 60초 동안 같은 실패만 받는다. **정상 200만 캐시하고 4xx·5xx·`degraded`는 캐시하지 않는 안** — Spring 캐시도 같은 규칙 필요. 현재 웹 클라이언트(`frontend/web/src/api/client.ts`)는 호출마다 새 키를 만들어, #5(재시도 버튼은 같은 키)를 유지하려면 호출하는 쪽이 키를 넘길 수 있는 옵션이 필요하다 (5.2, 4.2) | 백엔드, 프론트 | 제안 |
 | 9 | **(LLM 제안 C) Uvicorn 워커 2개와 메모리 캐시.** 워커마다 캐시가 따로라 중복을 못 막는다. 워커 1개 또는 공유 저장소 (5.2, `architecture.md` 2.6) | LLM, 클라우드 | 제안 |
 | 10 | **(LLM 제안 D) Nginx가 직접 내는 응답의 대응.** Nginx 504(30s 절단)·413(1MB 초과)는 FastAPI `error` 봉투가 없다. 6.2 대응표에 추가 필요 (예: 둘 다 `AI_UNAVAILABLE`/`INTERNAL_ERROR`) | 백엔드, 클라우드 | 제안 |
-| 11 | **(LLM 제안 E) `/health`·`/ready` 인증.** 헬스체크는 토큰 없이 허용할지 (3.2) | LLM, 클라우드 | 제안 |
+| 11 | **(LLM 제안 E) `/health`·`/ready` 인증.** 헬스체크는 토큰 없이 허용할지 (3.2) | LLM, 클라우드 | **확정** — 토큰 없이 허용 (1.2, 3.2, 5.1) |
 
 ---
 
@@ -751,3 +751,4 @@ FastAPI ── 60초 안에 같은 키면 같은 응답 반환 (3.11)
 | 2026년 11월 14일 | BE 초안 작성 (4–10장) | 백엔드 |
 | 2026-11-19 | LLM 작성분(1–3장) 반영, Notion 초안을 저장소로 이관 | LLM |
 | 2026-11-19 | 4–10장 "LLM 명세 x.x" 참조를 문서 안 절 번호로 변경, 내부 토큰 `AI_INTERNAL_TOKEN` 통일(9장 #4 확정), `fallback` 구성 수정, LLM 제안 A–E를 9장 #7–11로 병합 | LLM |
+| 2026-12-02 | `ambiguity.hits` 위치 정보 객체화·`clarity` 기준 정리(3.3·3.10), 3.12 `POST /v1/ambiguity/check`·3.13 `GET /v1/rubric/version` 작성, 3.7 표 갱신, 9장 #2(측정 레벨 값)·#11(헬스체크 인증) 확정 | LLM |
