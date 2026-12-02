@@ -20,8 +20,6 @@ uv run --directory ai-server mypy src
 uv run --directory ai-server pytest -q
 ```
 
-- `ai-server/src/` is still empty and there is no `pyproject.toml`, so this routine cannot run yet. Until then, report it as not run, with this reason. The commit that adds the first code also adds `pyproject.toml` with the ruff, mypy, and pytest config.
-
 ## 2. Structure
 
 ```
