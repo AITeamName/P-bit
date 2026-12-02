@@ -26,7 +26,7 @@ jobs:
     timeout-minutes: 5
     outputs:
       backend: ${{ steps.filter.outputs.backend }}
-      ai: ${{ steps.filter.outputs.ai }}
+      ai-server: ${{ steps.filter.outputs.ai-server }}
       web: ${{ steps.filter.outputs.web }}
       # ext: ${{ steps.filter.outputs.ext }}        # frontend/extension 코드가 생기면 주석 해제
     steps:
@@ -38,7 +38,7 @@ jobs:
             backend:
               - 'backend/**'
               - '.github/workflows/ci.yml'
-            ai:
+            ai-server:
               - 'ai-server/**'
               - '.github/workflows/ci.yml'
             web:
@@ -144,9 +144,9 @@ jobs:
         run: npm run build
 
   # 4) AI 서버: uv로 설치 후 ruff·mypy·pytest (커밋 전 루틴과 같은 명령)
-  ai:
+  ai-server:
     needs: changes
-    if: needs.changes.outputs.ai == 'true'
+    if: needs.changes.outputs.ai-server == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     defaults:
@@ -182,7 +182,7 @@ jobs:
   #    파트별 job이 건너뛰어져도(해당 폴더 변경 없음) 이 job이 결과를 대표한다.
   ci-result:
     if: always()
-    needs: [changes, backend, web, ai]
+    needs: [changes, backend, web, ai-server]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -191,7 +191,7 @@ jobs:
           echo "changes: ${{ needs.changes.result }}"
           echo "backend: ${{ needs.backend.result }}"
           echo "web: ${{ needs.web.result }}"
-          echo "ai: ${{ needs.ai.result }}"
+          echo "ai-server: ${{ needs.ai-server.result }}"
           if [[ "${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}" == "true" ]]; then
             echo "CI 실패 — 위 job 로그를 확인하세요."
             exit 1
