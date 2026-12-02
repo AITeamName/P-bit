@@ -142,6 +142,7 @@ sequenceDiagram
 | `POST` | `/v1/ambiguity/check` | 모호표현 검출만 단독 호출 (드릴다운 자유 입력 검증용, LLM 미사용) (3.12) |
 
 - `/health`·`/ready`는 `X-Internal-Token` 없이 허용한다. 헬스체크 주체(Nginx·Docker)가 토큰 없이 부를 수 있어야 하기 때문이다. Spring의 `/actuator/health`도 인증 없이 허용한다 (9장 논의 사항 11).
+- `/health`는 프로세스가 떠 있으면 `200`과 본문 `{"status": "ok"}`를 반환한다.
 
 ### 3.3 `POST /v1/analyze`
 
@@ -752,3 +753,4 @@ FastAPI ── 60초 안에 같은 키면 같은 응답 반환 (3.11)
 | 2026-11-19 | LLM 작성분(1–3장) 반영, Notion 초안을 저장소로 이관 | LLM |
 | 2026-11-19 | 4–10장 "LLM 명세 x.x" 참조를 문서 안 절 번호로 변경, 내부 토큰 `AI_INTERNAL_TOKEN` 통일(9장 #4 확정), `fallback` 구성 수정, LLM 제안 A–E를 9장 #7–11로 병합 | LLM |
 | 2026-12-02 | `ambiguity.hits` 위치 정보 객체화·`clarity` 기준 정리(3.3·3.10), 3.12 `POST /v1/ambiguity/check`·3.13 `GET /v1/rubric/version` 작성, 3.7 표 갱신, 9장 #2(측정 레벨 값)·#11(헬스체크 인증) 확정 | LLM |
+| 2026-12-02 | 3.2 `/health` 응답 본문(`{"status": "ok"}`) 정의 | LLM |
