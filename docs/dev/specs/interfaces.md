@@ -256,7 +256,8 @@ sequenceDiagram
 | `meta.warnings` | `JUDGE_TIMEOUT`, `SPAN_MISMATCH` 등 200 응답 안의 표시 코드 (3.10). 에러가 아니다 |
 | `meta.rubric_version` | 이벤트 로그에 **반드시** 같이 적재한다. 없으면 시계열 비교가 통째로 무효화된다 |
 | `elements` | DB JSONB에 **응답 원문 그대로** 저장한다 (7.1). 요소 키도 바꾸지 않는다 |
-| `elements.clarity` | LLM이 아니라 모호표현 검출기(코드)가 결정한다. `ambiguity.hits`가 비어 있으면 `true` |
+| `ambiguity.hits` | 검출 위치를 담은 객체 배열이다 — `{ "text", "start", "end", "rule" }`. `start`/`end`는 코드포인트 기준(3.8), `rule`은 검출 규칙의 카테고리 키(`model-design.md` 6.1)다. 가중치가 낮은 검출도 모두 담는다 |
+| `elements.clarity` | LLM이 아니라 모호표현 검출기(코드)가 결정한다. 가중치 `high`가 1건 이상이거나 `mid`가 2건 이상이면 `false`, 그 밖에는 `true`다 (`low`만 있으면 `true`). 판정 규칙은 `model-design.md` 6.3 |
 
 ### 3.4 `POST /v1/assemble/after`
 
@@ -415,11 +416,16 @@ flowchart TB
     "rubric_version": "v1.0"
   },
   "fallback": {
-    "ambiguity": { "hits": ["간단하게"], "matched_rules": ["vague_quantity"] },
-    "metrics": { "prompt_char_len": 22, "revision_count": 0 }
+    "ambiguity": {
+      "hits": [{ "text": "간단하게", "start": 18, "end": 22, "rule": "vague_quantity" }],
+      "matched_rules": ["vague_quantity"]
+    },
+    "metrics": { "prompt_char_len": 27, "revision_count": 0 }
   }
 }
 ```
+
+- 예시 원문: `이번 분기 캠페인 성과 보고서를 간단하게 작성해줘` (27자, `간단하게`는 18~22)
 
 | 필드 | 규칙 |
 | --- | --- |
