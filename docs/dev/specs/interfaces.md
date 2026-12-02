@@ -137,9 +137,9 @@ sequenceDiagram
 | --- | --- | --- |
 | `GET` | `/health` | 프로세스 생존 확인 (Nginx·Docker 헬스체크용. ALB는 EC2 #1 앞에만 있다 — architecture 2.3) |
 | `GET` | `/ready` | 루브릭·템플릿 로드 완료 + LLM 키 유효성. 실패 시 503 `RUBRIC_NOT_LOADED` |
-| `GET` | `/v1/rubric/version` | 현재 `rubric_version`, 요소 목록, `element_set_size` |
+| `GET` | `/v1/rubric/version` | 현재 `rubric_version`, 요소 목록, `element_set_size` (3.13) |
 | `GET` | `/v1/tasks/{domain}` | 도메인별 고정 진단 과제 문구 |
-| `POST` | `/v1/ambiguity/check` | 모호표현 검출만 단독 호출 (드릴다운 자유 입력 검증용, LLM 미사용) |
+| `POST` | `/v1/ambiguity/check` | 모호표현 검출만 단독 호출 (드릴다운 자유 입력 검증용, LLM 미사용) (3.12) |
 
 - `/health`·`/ready`의 `X-Internal-Token` 요구 여부는 미정이다 (헬스체크 주체가 토큰 없이 부를 수 있어야 함).
 
@@ -256,7 +256,7 @@ sequenceDiagram
 | `meta.warnings` | `JUDGE_TIMEOUT`, `SPAN_MISMATCH` 등 200 응답 안의 표시 코드 (3.10). 에러가 아니다 |
 | `meta.rubric_version` | 이벤트 로그에 **반드시** 같이 적재한다. 없으면 시계열 비교가 통째로 무효화된다 |
 | `elements` | DB JSONB에 **응답 원문 그대로** 저장한다 (7.1). 요소 키도 바꾸지 않는다 |
-| `ambiguity.hits` | 검출 위치를 담은 객체 배열이다 — `{ "text", "start", "end", "rule" }`. `start`/`end`는 코드포인트 기준(3.8), `rule`은 검출 규칙의 카테고리 키(`model-design.md` 6.1)다. 가중치가 낮은 검출도 모두 담는다 |
+| `ambiguity.hits` | 검출 위치를 담은 객체 배열이다 — `{ "text", "start", "end", "rule" }`. 구조·규칙은 3.12 `hits` 규칙 |
 | `elements.clarity` | LLM이 아니라 모호표현 검출기(코드)가 결정한다. 가중치 `high`가 1건 이상이거나 `mid`가 2건 이상이면 `false`, 그 밖에는 `true`다 (`low`만 있으면 `true`). 판정 규칙은 `model-design.md` 6.3 |
 
 ### 3.4 `POST /v1/assemble/after`
@@ -364,15 +364,17 @@ sequenceDiagram
 
 ### 3.7 스키마 미작성 엔드포인트
 
-v1.0 명세에 요청/응답 스키마가 없어 구현 전에 이 문서에 추가해야 한다.
+v1.0 명세에 요청/응답 스키마가 없어 구현 전에 이 문서에 추가해야 한다. 작성한 스키마는 3.12부터 새 절로 붙인다 (다른 문서가 3.8~3.11 번호를 참조하므로 기존 절 번호는 바꾸지 않는다).
 
 | 엔드포인트 | 상태 |
 | --- | --- |
 | `POST /v1/generate/answers` | 미작성. 응답은 `answers.before` / `answers.after` (3.4와 동일 구조) 예정 |
-| `POST /v1/review/probe` | Request 미작성 |
+| `POST /v1/review/probe` | Request 미작성 — 점검 모드 구현 때 작성 |
 | `POST /v1/practice/blank` | 미작성 |
 | `POST /v1/summarize/reason` | 미작성 |
-| `GET /v1/rubric/version`, `GET /v1/tasks/{domain}`, `POST /v1/ambiguity/check` | 미작성 |
+| `POST /v1/ambiguity/check` | 작성 (3.12) |
+| `GET /v1/rubric/version` | 작성 (3.13) |
+| `GET /v1/tasks/{domain}` | 미작성 — 도메인별 진단 과제 수·문구 미정 (`system-design.md` 7장 7번) 확정 후 |
 
 ### 3.8 공통 규칙
 
@@ -432,7 +434,7 @@ flowchart TB
 | `code` | Spring은 **HTTP 상태가 아니라 `code`로** 대응을 고른다 (6.2) |
 | `user_message` | **그대로 화면에 띄워도 되는 문구**다. Spring이 `userMessage`로 전달한다 (6.1). 카피 가드레일(평가어 금지)이 적용되어 있다 |
 | `message` | 개발자용. Spring 로그에만 남고 프론트로 나가지 않는다 (6.1). **입력값(`prompt_text`)을 담지 않는다** |
-| `fallback` | 코드로 계산한 값(모호표현·글자 수)만 담는다. 요소 판정이 없으므로 **레벨·충족률은 담지 않는다** (`model-design.md` 1.10). 점검·연습은 이것으로 축소 화면을, 진단은 재시도 안내만 띄운다. `502 JUDGE_INVALID_JSON`에는 항상 동봉한다 |
+| `fallback` | 코드로 계산한 값(모호표현·글자 수)만 담는다. `ambiguity`의 구조·규칙은 3.12 `hits` 규칙. 요소 판정이 없으므로 **레벨·충족률은 담지 않는다** (`model-design.md` 1.10). 점검·연습은 이것으로 축소 화면을, 진단은 재시도 안내만 띄운다. `502 JUDGE_INVALID_JSON`에는 항상 동봉한다 |
 
 | code | HTTP | retryable | 발생 조건 | 화면 처리 |
 | --- | --- | --- | --- | --- |
@@ -465,6 +467,109 @@ flowchart TB
 | 멱등성 | 같은 `Idempotency-Key`는 60초간 같은 응답을 반환한다. 같은 프롬프트가 두 번 채점돼 로그가 중복되는 것을 막는다. 키는 프론트가 만들고 Spring이 그대로 전달한다 (5.2). 캐시 대상은 9장 #8(LLM 제안 B) |
 | 로그 | `request_id`(=`X-Request-Id`), `mode`, `domain`, `rubric_version`, `latency_ms`, `retry_count`, `degraded`를 구조화 로그로 남긴다. **`prompt_text`는 AI 서버 로그에 남기지 않는다** |
 | 알림 | `degraded` 비율 5% 초과 또는 `JUDGE_INVALID_JSON` 연속 10건 시 알림 (클라우드 협의) |
+
+### 3.12 `POST /v1/ambiguity/check`
+
+모호표현 검출만 단독으로 실행한다. LLM을 호출하지 않는다 (`model-design.md` 6장). Spring은 드릴다운 **자유 입력** 값이 모호한지 판단할 때 쓴다 (`model-design.md` 6.4).
+
+**헤더**
+
+| 헤더 | 규칙 |
+| --- | --- |
+| `X-Internal-Token` | 필수. 불일치 시 `401 UNAUTHORIZED` (5.1) |
+| `X-Request-Id` | 받는다. 응답 `meta.request_id`에 기록한다 (5.1) |
+| `Idempotency-Key` | 요구하지 않는다. 부작용이 없고 같은 입력에는 항상 같은 결과를 낸다 |
+
+**Request**
+
+```json
+{
+  "text": "적당히 짧게",
+  "language": "ko"
+}
+```
+
+| 필드 | 타입 | 필수 | 비고 |
+| --- | --- | --- | --- |
+| `text` | string (1~4000자) | ✅ | 검사할 문자열. 범위를 벗어나면 `400 VALIDATION_ERROR` |
+| `language` | `ko` | ✅ | 모르는 값이면 `400 VALIDATION_ERROR` (3.8) |
+
+- 요청 본문에 `request_id`를 두지 않는다. 요청 추적값의 기준은 `X-Request-Id` 헤더다 (5.1).
+- `PROMPT_TOO_SHORT`는 적용하지 않는다. 드릴다운 값은 짧은 것이 정상이다.
+
+**Response (200)**
+
+```json
+{
+  "meta": {
+    "request_id": "3f2a...",
+    "rubric_version": "v1.0"
+  },
+  "ambiguity": {
+    "hits": [
+      { "text": "적당히", "start": 0, "end": 3, "rule": "delegation" },
+      { "text": "짧게", "start": 4, "end": 6, "rule": "vague_quantity" }
+    ],
+    "matched_rules": ["delegation", "vague_quantity"]
+  },
+  "clarity": false
+}
+```
+
+| 필드 | 규칙 |
+| --- | --- |
+| `meta` | `request_id`(= `X-Request-Id`)와 `rubric_version`만 담는다. 모호표현 사전은 루브릭 버전에 포함된다 |
+| `ambiguity.hits` | 검출 목록. 아래 `hits` 규칙을 따른다 |
+| `ambiguity.matched_rules` | `hits`에 나온 `rule`의 중복 없는 목록. `hits`에 처음 나온 순서 |
+| `clarity` | `/v1/analyze`의 `elements.clarity`와 같은 규칙이다 (3.3, `model-design.md` 6.3). **Spring은 드릴다운 자유 입력이 모호한지를 이 값으로 판단한다** — `false`면 모호한 값으로 보고 충족에서 제외한다 (`model-design.md` 6.4) |
+
+**`hits` 규칙** — 3.3 `/v1/analyze`의 `ambiguity`, 3.10 `fallback.ambiguity`도 같은 구조·규칙을 따른다.
+
+| 항목 | 규칙 |
+| --- | --- |
+| 구조 | `{ "text", "start", "end", "rule" }` 객체 배열 |
+| `text` | 원문에서 잘라낸 문자열 (`원문[start:end]`) |
+| `start` / `end` | 코드포인트 기준 (3.8). `end`는 포함하지 않는다 |
+| `rule` | 검출 규칙의 카테고리 키 (`model-design.md` 6.1): `delegation` · `vague_quantity` · `hedge` · `vague_quality` · `vague_reference`. 패턴(6.2)으로 잡은 검출도 그 패턴의 카테고리 키를 쓴다 |
+| 담는 범위 | 가중치 `low`를 포함한 모든 검출을 담는다. 예외 문구(6.1 `exception`)에 해당하는 구간은 담지 않는다 (6.3) |
+| 가중치 | 응답에 넣지 않는다. 가중치 판정 결과는 `clarity`로 나간다 |
+| 겹침 | 구간이 겹치면 가장 긴 매칭 하나만 담는다. 길이가 같으면 먼저 시작하는 것, 시작 위치도 같으면 사전 term(6.1)을 패턴(6.2)보다 우선한다. 같은 표현이 다른 위치에 또 나오면 각각 담는다 |
+| 정렬 | `start` 오름차순 |
+
+**에러** (형식은 3.10)
+
+| code | HTTP | 발생 조건 |
+| --- | --- | --- |
+| `VALIDATION_ERROR` | 400 | `text` 누락·길이 위반, 모르는 `language` |
+| `UNAUTHORIZED` | 401 | `X-Internal-Token` 불일치 |
+| `RUBRIC_NOT_LOADED` | 503 | 모호표현 사전 로드 전 또는 로드 실패 |
+
+### 3.13 `GET /v1/rubric/version`
+
+현재 적용 중인 루브릭 버전과 형식 요소 목록을 반환한다. 헤더 규칙은 3.12와 같다.
+
+**Response (200)**
+
+```json
+{
+  "rubric_version": "v1.0",
+  "elements": ["purpose", "audience", "length", "format", "persona", "clarity"],
+  "element_set_size": 6
+}
+```
+
+| 필드 | 규칙 |
+| --- | --- |
+| `rubric_version` | `/v1/analyze` 응답의 `meta.rubric_version`과 같은 값 |
+| `elements` | 요소 키 문자열 배열. 순서는 `structure.yaml` 순서다 (`model-design.md` 4.3). 판정 질문·판정 주체는 담지 않는다 |
+| `element_set_size` | `elements`의 개수 |
+
+**에러** (형식은 3.10)
+
+| code | HTTP | 발생 조건 |
+| --- | --- | --- |
+| `UNAUTHORIZED` | 401 | `X-Internal-Token` 불일치 |
+| `RUBRIC_NOT_LOADED` | 503 | 루브릭 로드 전 또는 로드 실패 |
 
 ---
 
