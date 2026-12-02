@@ -208,16 +208,18 @@ git commit -m "chore(infra): CI 워크플로우 추가 (KAN-29)"
 | ai-server | `ai-server/.env` | `ai-server/.env.example` |
 | frontend/web | `frontend/web/.env` | `frontend/web/.env.example` |
 | frontend/extension | `frontend/extension/.env` | `frontend/extension/.env.example` |
-| backend | `backend/src/main/resources/application-local.yml` | `application-local.yml.example` |
+| backend | 루트 `.env` | 루트 `.env.example` |
 
 > 실제 값은 팀 노션 페이지에서 확인 후 로컬에 복사하세요.
+>
+> backend 설정 파일 `backend/src/main/resources/application-local.yml`은 커밋되어 있고, 값은 `${DB_PASSWORD}`처럼 루트 `.env`에서 읽습니다.
 > 
 
 ---
 
 ## 🐳 로컬 실행
 
-**사전 요구사항:** Docker Desktop, Java 17, Python 3.12+, Node.js 20+
+**사전 요구사항:** Docker Desktop, Java 17, Python 3.12, Node.js 22.22 (`frontend/web/.nvmrc`)
 
 ### DB (공통)
 
@@ -237,8 +239,8 @@ docker compose up -d
 
 ```bash
 cd backend
-cp src/main/resources/application-local.yml.example src/main/resources/application-local.yml
-# → 값 입력 후 IntelliJ에서 ApiApplication 실행 (또는 ./gradlew bootRun)
+# 설정 값은 루트 .env를 읽는다 (DB 단계에서 만든 파일).
+# IntelliJ에서 ApiApplication 실행 (또는 ./gradlew bootRun)
 ```
 
 | 항목 | 값 |
