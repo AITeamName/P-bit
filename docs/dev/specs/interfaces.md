@@ -257,7 +257,7 @@ sequenceDiagram
 | `meta.rubric_version` | 이벤트 로그에 **반드시** 같이 적재한다. 없으면 시계열 비교가 통째로 무효화된다 |
 | `elements` | DB JSONB에 **응답 원문 그대로** 저장한다 (7.1). 요소 키도 바꾸지 않는다 |
 | `ambiguity.hits` | 검출 위치를 담은 객체 배열이다 — `{ "text", "start", "end", "rule" }`. 구조·규칙은 3.12 `hits` 규칙 |
-| `elements.clarity` | LLM이 아니라 모호표현 검출기(코드)가 결정한다. 가중치 `high`가 1건 이상이거나 `mid`가 2건 이상이면 `false`, 그 밖에는 `true`다 (`low`만 있으면 `true`). 판정 규칙은 `model-design.md` 6.3 |
+| `elements.clarity` | LLM이 아니라 모호표현 검출기(코드)가 결정한다. 판정 규칙은 `model-design.md` 6.3 |
 
 ### 3.4 `POST /v1/assemble/after`
 
@@ -561,7 +561,7 @@ flowchart TB
 | 필드 | 규칙 |
 | --- | --- |
 | `rubric_version` | `/v1/analyze` 응답의 `meta.rubric_version`과 같은 값 |
-| `elements` | 요소 키 문자열 배열. 순서는 `structure.yaml` 순서다 (`model-design.md` 4.3). 판정 질문·판정 주체는 담지 않는다 |
+| `elements` | 요소 키 문자열 배열. 순서는 `model-design.md` 4.3 요소 정의 순서다. 판정 질문·판정 주체는 담지 않는다 |
 | `element_set_size` | `elements`의 개수 |
 
 **에러** (형식은 3.10)
