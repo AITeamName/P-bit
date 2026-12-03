@@ -141,6 +141,7 @@
 .field-error .field-input { border-color: var(--error-border); }
 /* 안내 문구: 기본 색은 모든 상태에서 gray-600, 성공/오류일 때만 아래에서 해당 색으로 바뀜 */
 .field-message {
+  margin: 0; /* p 태그의 기본 바깥 여백 제거, 입력창과의 간격은 .field의 gap만 사용 */
   padding-left: 8px;
   font: 500 12px/18px var(--font-sans);
   color: var(--gray-600);
