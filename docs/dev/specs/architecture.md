@@ -62,7 +62,7 @@ flowchart LR
 | 구성 요소 | 서비스 | 알아둘 제약 (2026-11 공식 문서 기준) |
 | --- | --- | --- |
 | 웹 | Vercel Hobby | 비상업·개인 용도만, 팀 협업 기능 없음 → 배포 계정 1개로 운영 |
-| 백엔드 | Render Free Web Service | 15분 요청 없으면 잠듦, 깨어나는 데 약 1분 · 월 750시간 |
+| 백엔드 | Render Free Web Service | 15분 요청 없으면 잠듦, 깨어나는 데 약 2~3분 (실측, `docs/ops/deploy.md` 참고) · 월 750시간 |
 | DB | Neon Free | 기간 제한 없음 · 프로젝트당 1GB · 복원 가능 기간 6시간 |
 | AI 서버 | — | `ai-server` 코드가 생기면 추가 |
  
