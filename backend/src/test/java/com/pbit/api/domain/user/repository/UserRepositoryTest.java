@@ -11,6 +11,7 @@ import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
 import org.springframework.jdbc.core.JdbcTemplate;
 
+import com.pbit.api.domain.user.entity.AuthProvider;
 import com.pbit.api.domain.user.entity.Domain;
 import com.pbit.api.domain.user.entity.Level;
 import com.pbit.api.domain.user.entity.SelfReportedLevel;
@@ -46,6 +47,20 @@ class UserRepositoryTest {
 		assertThat(row.get("language")).isEqualTo("ko");
 		assertThat(row.get("onboarding_completed")).isEqualTo(false);
 		assertThat(row.get("deleted_at")).isNull();
+	}
+
+	@Test
+	void Google_가입_회원은_비밀번호_없이_저장되고_고유_ID로_찾는다() {
+		User saved = userRepository.saveAndFlush(
+				User.createGoogle("dohyun@example.com", "google-sub-1", "도현", TestJwtConfig.NOW));
+
+		Map<String, Object> row = jdbcTemplate.queryForMap("SELECT * FROM users WHERE id = ?", saved.getId());
+		assertThat(row.get("provider")).isEqualTo("GOOGLE");
+		assertThat(row.get("provider_id")).isEqualTo("google-sub-1");
+		assertThat(row.get("password_hash")).isNull();
+		assertThat(userRepository.findByProviderAndProviderId(AuthProvider.GOOGLE, "google-sub-1"))
+				.map(User::getId).contains(saved.getId());
+		assertThat(userRepository.findByProviderAndProviderId(AuthProvider.GOOGLE, "google-sub-2")).isEmpty();
 	}
 
 	@Test
