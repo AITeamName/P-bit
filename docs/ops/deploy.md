@@ -1,12 +1,12 @@
 # 배포 절차 — CI/CD 파이프라인과 롤백
  
-> 담당: 클라우드(INFRA) · 최종 수정: 2026-11-30
+> 담당: 클라우드(INFRA) · 최종 수정: 2026-12-05
 > 인프라 구성은 `docs/dev/specs/architecture.md`, 환경변수는 `docs/ops/env.md` 참고.
  
 | 단계 | 상태 |
 | --- | --- |
 | CI — 빌드·테스트 | ✅ 사용 중 |
-| CD — 무료 테스트 환경 | 🔨 구축 중 (KAN-61) |
+| CD — 무료 테스트 환경 | ✅ 사용 중 (KAN-61) |
 | CD — AWS | ⏸ 보류 |
  
 ## 1. CI — 빌드·테스트 (사용 중)
@@ -37,10 +37,9 @@ flowchart LR
  
 **추가 예정**
 - `ai-server/`, `frontend/extension/` 코드가 생기면 job 추가 (`ci.yml` 안 주석 참고)
-- `actions/*` 버전 업그레이드 (Node 20 지원 종료 경고 대응)
 - 주의: `discord-notification.yml`이 워크플로 이름 `CI`에 의존하므로 `name: CI`를 바꾸지 않는다.
  
-## 2. CD — 무료 테스트 환경 (구축 중, KAN-61)
+## 2. CD — 무료 테스트 환경 (사용 중, KAN-61)
  
 두 서비스 모두 GitHub 저장소를 연결하면 **브랜치에 push될 때 자동 배포**된다. 별도 워크플로 파일이 필요 없다.
  
@@ -50,7 +49,7 @@ flowchart LR
 | 백엔드 (Render) | `develop` push | `backend/` Dockerfile |
 | DB (Neon) | 배포 없음 | Flyway가 Spring 기동 시 마이그레이션 실행 |
  
-> 배포 브랜치(`develop` vs `main`)와 Vercel 계정 소유자는 KAN-61에서 백엔드와 확정한다.
+> 배포 브랜치는 `develop`이다. Vercel·Render 계정은 클라우드(INFRA)가 관리한다 (KAN-61).
 
 ### 백엔드(Render) 서비스 설정
 
@@ -62,7 +61,7 @@ flowchart LR
 | Dockerfile Path | `backend/Dockerfile` |
 | Health Check Path | `/actuator/health` (로그인 없이 접근 가능, 서버 준비 여부 확인용) |
 | Instance | Free (0.1 CPU, 512MB). 사용이 없으면 잠든다. 잠든 뒤 첫 요청은 기동에 약 2~3분 걸리고, 그동안 `/api` 요청은 JSON 대신 Render 기동 화면(HTML)이나 시간 초과를 받는다 |
-| 환경변수 | Render → Environment. 키 목록은 `docs/ops/env.md` 1장 |
+| 환경변수 | Render → Environment. 키 목록은 `docs/ops/env.md` 1장. 값을 바꾸면 **Save and deploy**로 재시작해야 적용된다 |
  
 ### 롤백
  
