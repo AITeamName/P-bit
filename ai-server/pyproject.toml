@@ -1,0 +1,39 @@
+[project]
+name = "pbit-ai-server"
+version = "0.1.0"
+description = "P-bit 채점 서버 (FastAPI). Spring Boot만 호출한다."
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.165.0",
+    "pydantic>=2",
+    "uvicorn[standard]>=0.55.0",
+]
+
+[dependency-groups]
+dev = [
+    "httpx2>=2.17.0",
+    "mypy>=2.4.1",
+    "pytest>=9.2.0",
+    "ruff>=0.17.6",
+]
+
+# 애플리케이션 프로젝트라 패키지로 빌드·설치하지 않는다 (src.main:app으로 실행)
+[tool.uv]
+package = false
+
+[tool.ruff]
+target-version = "py312"
+line-length = 100
+
+[tool.ruff.lint]
+# E·F: 기본 린트 / I: import 정렬 / B: 흔한 버그 패턴 / UP: 3.12 문법으로 통일
+select = ["E", "F", "I", "B", "UP"]
+
+[tool.mypy]
+python_version = "3.12"
+strict = true
+
+[tool.pytest.ini_options]
+# 저장소의 ai-server/를 import 루트로 써서 `src.main`을 불러온다
+pythonpath = ["."]
+testpaths = ["tests"]

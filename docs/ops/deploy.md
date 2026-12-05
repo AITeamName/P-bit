@@ -1,6 +1,6 @@
 # 배포 절차 — CI/CD 파이프라인과 롤백
  
-> 담당: 클라우드(INFRA) · 최종 수정: 2026-11-30
+> 담당: 클라우드(INFRA) · 최종 수정: 2026-12-02
 > 인프라 구성은 `docs/dev/specs/architecture.md`, 환경변수는 `docs/ops/env.md` 참고.
  
 | 단계 | 상태 |
@@ -18,8 +18,10 @@
 flowchart LR
   C[changes<br/>바뀐 폴더 확인] --> B[backend<br/>gradlew build]
   C --> W[web<br/>npm ci → lint → build]
+  C --> A[ai-server<br/>uv sync → ruff → mypy → pytest]
   B --> R{ci-result}
   W --> R
+  A --> R
 ```
  
 | job | 실행 조건 | 하는 일 |
@@ -27,6 +29,7 @@ flowchart LR
 | `changes` | 항상 | `dorny/paths-filter`로 바뀐 파트 판단 |
 | `backend` | `backend/**` 또는 `ci.yml` 변경 | Java 17 + postgres:16 서비스 컨테이너로 `./gradlew build` (컴파일 + 테스트). 실패 시 테스트 리포트 업로드(7일) |
 | `web` | `frontend/web/**` 또는 `ci.yml` 변경 | `.nvmrc`의 Node 버전으로 `npm ci` → `lint` → `build`. npm 캐시 사용 |
+| `ai-server` | `ai-server/**` 또는 `ci.yml` 변경 | `astral-sh/setup-uv`로 uv 설치(`.python-version`의 Python, uv 캐시 사용) → `uv sync --locked` → `ruff check` → `ruff format --check` → `mypy src` → `pytest -q`. 로컬 커밋 전 루틴과 같은 명령 (`ai-server/AGENTS.md` 1절) |
 | `ci-result` | 항상 | 위 job 중 하나라도 실패·취소면 실패. **브랜치 보호의 필수 체크는 이 job 하나** |
  
 **규칙**
@@ -36,7 +39,7 @@ flowchart LR
 - 같은 브랜치에 새 커밋이 오면 이전 실행은 자동 취소된다.
  
 **추가 예정**
-- `ai-server/`, `frontend/extension/` 코드가 생기면 job 추가 (`ci.yml` 안 주석 참고)
+- `frontend/extension/` 코드가 생기면 job 추가 (`ci.yml` 안 주석 참고)
 - `actions/*` 버전 업그레이드 (Node 20 지원 종료 경고 대응)
 - 주의: `discord-notification.yml`이 워크플로 이름 `CI`에 의존하므로 `name: CI`를 바꾸지 않는다.
  
