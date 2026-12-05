@@ -1,6 +1,6 @@
 # 환경변수 목록 — 서비스별 `.env` 키와 GitHub Secrets
  
-> 담당: 클라우드(INFRA) · 최종 수정: 2026-11-30
+> 담당: 클라우드(INFRA) · 최종 수정: 2026-12-05
 > 출처: 백엔드 기술기획서 v1.1 3.2, LLM 모델 설계서 v1.0, 저장소의 `.env.example` 파일들
  
 ## 0. 비밀값 규칙 (꼭 지킬 것)
@@ -20,7 +20,8 @@
 | 키 | 구분 | 필수 | 설명 | local 예시 |
 | --- | --- | --- | --- | --- |
 | `SPRING_PROFILES_ACTIVE` | 📝 | ✅ | `local` · `dev` · `prod` (테스트 환경 Render는 `dev`) | `local` |
-| `DB_URL` | 📝 | ✅ (local만) | JDBC 주소. **`application-local.yml`에서만 읽음** | `jdbc:postgresql://localhost:5432/pbit` |
+| `DB_NAME` | 📝 | ✅ (local만) | DB 이름. docker-compose의 PostgreSQL 컨테이너와 기본 `DB_URL`에 쓰인다 | `pbit` |
+| `DB_URL` | 📝 | | JDBC 주소. **`application-local.yml`에서만 읽음.** 없으면 `jdbc:postgresql://localhost:5432/${DB_NAME}` | `jdbc:postgresql://localhost:5432/pbit` |
 | `DB_USERNAME` | 📝 | ✅ (local만) | DB 사용자. local 전용 | `pbit` |
 | `DB_PASSWORD` | 🔑 | ✅ (local만) | DB 비밀번호. local 전용 | (로컬 전용 값) |
 | `SPRING_DATASOURCE_URL` | 📝 | ✅ (local 외) | JDBC 주소. 테스트 환경은 Neon **direct 연결**(pooling off), `jdbc:postgresql://<host>/neondb?sslmode=require` | — |
@@ -30,8 +31,9 @@
 | `JWT_SECRET` | 🔑 | ✅ | JWT 서명 키, 32자 이상 | — |
 | `JWT_ACCESS_TTL` | 📝 | | Access 토큰 유효기간 | `PT30M` |
 | `JWT_REFRESH_TTL` | 📝 | | Refresh 토큰 유효기간 | `P14D` |
-| `GOOGLE_CLIENT_ID` | 📝 | ✅ (Google 로그인) | Google OAuth 클라이언트 ID | — |
-| `GOOGLE_CLIENT_SECRET` | 🔑 | ✅ (Google 로그인) | Google OAuth 시크릿 | — |
+| `GOOGLE_CLIENT_ID` | 📝 | ✅ (Google 로그인) | Google OAuth 클라이언트 ID. `숫자-영문숫자.apps.googleusercontent.com` 형태의 전체 값 | — |
+| `GOOGLE_CLIENT_SECRET` | 🔑 | ✅ (Google 로그인) | Google OAuth 시크릿. `GOCSPX-`로 시작하는 전체 값. ID와 같은 클라이언트에서 발급한 값 | — |
+| `GOOGLE_REDIRECT_URI` | 📝 | | Google 로그인 후 돌아올 주소. 프록시(Vercel rewrite) 뒤에서는 브라우저가 보는 주소를 넣는다. 없으면 요청 주소로 만든 기본값(local은 그대로 동작). Google 콘솔의 승인된 리디렉션 URI와 같아야 한다 | — (테스트 환경: `https://pbit-test.vercel.app/login/oauth2/code/google`) |
 | `AI_BASE_URL` | 📝 | ✅ (AI 연동) | FastAPI 주소 | `http://localhost:8001` |
 | `AI_INTERNAL_TOKEN` | 🔑 | ✅ (AI 연동) | Spring→FastAPI 내부 인증 토큰. **ai-server와 같은 값.** 생성·보관: 클라우드 (INFRA) | — |
 | `AI_TIMEOUT` | 📝 | | FastAPI 호출 타임아웃 | `PT35S` |
@@ -40,7 +42,7 @@
 
 > local 프로필만 `DB_*` 키를 읽는다. 그 외 프로필(테스트 환경·AWS)은 Spring 기본 키 `SPRING_DATASOURCE_*`로 DB에 연결한다.
 >
-> `SPRING_DATASOURCE_*`, `PORT`는 배포 환경(Render·AWS) 전용 키라 `.env.example`에 넣지 않는다. local은 `DB_*`를 쓰고, 포트는 기본값 8080으로 뜬다. 배포 서비스의 환경변수 설정에만 등록한다.
+> `SPRING_DATASOURCE_*`, `PORT`, `GOOGLE_REDIRECT_URI`는 배포 환경(Render·AWS) 전용 키라 `.env.example`에 넣지 않는다. local은 `DB_*`를 쓰고, 포트는 기본값 8080으로 뜬다. 배포 서비스의 환경변수 설정에만 등록한다.
  
 ## 2. AI 서버 — `ai-server/` (FastAPI)
  
@@ -76,18 +78,20 @@
  
 ## 5. 로컬 docker-compose — 루트 `.env`
  
-루트 `.env.example`을 복사해 `.env`를 만든다. `docker-compose.yml`의 PostgreSQL 컨테이너 설정에 쓰인다 (DB 이름·사용자·비밀번호). 키 이름은 루트 `.env.example`을 기준으로 한다.
+루트 `.env.example`을 복사해 `.env`를 만든다. `docker-compose.yml`의 PostgreSQL 컨테이너 설정(DB 이름·사용자·비밀번호)과 로컬 백엔드 실행(`application-local.yml`이 루트 `.env`를 읽음)에 쓰인다. 키 이름은 루트 `.env.example`을 기준으로 한다.
  
 ## 6. 환경별로 값을 넣는 위치
  
 | 환경 | 백엔드 | 웹 |
 | --- | --- | --- |
-| local | `backend/.env` 또는 IDE 실행 설정 | `frontend/web/.env.local` |
+| local | 루트 `.env` (5장) 또는 IDE 실행 설정 | `frontend/web/.env.local` |
 | CI | `ci.yml`의 `env:` (더미 값) | `ci.yml`의 `env:` (더미 값) |
 | 테스트 환경 (KAN-61) | Render → Environment | Vercel → Settings → Environment Variables |
 | AWS (보류) | SSM Parameter Store `/pbit/{env}/...` (SecureString) | 빌드 시 주입 |
  
 > 테스트 환경 값은 **로컬·운영과 다른 값**을 쓴다 (특히 `JWT_SECRET`, `DB_PASSWORD`).
+>
+> Render·Vercel에서 값을 바꿀 때는 **칸을 완전히 비운 뒤** 붙여넣고, 저장 전에 전체 값이 들어갔는지 확인한다. 기존 값 옆에 붙어 들어가면 값이 망가져도 앱은 정상 기동해서 원인을 찾기 어렵다.
  
 ## 7. GitHub Secrets / Variables
  
