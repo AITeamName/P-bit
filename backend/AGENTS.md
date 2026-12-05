@@ -39,6 +39,7 @@ com.pbit.api
 │       ├─ repository/
 │       ├─ entity/
 │       ├─ validation/   커스텀 검증 어노테이션 (필요할 때만)
+│       ├─ handler/      Spring Security 성공·실패 핸들러 (필요할 때만)
 │       └─ dto/
 │           ├─ request/
 │           └─ response/

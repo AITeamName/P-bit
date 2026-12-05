@@ -3,6 +3,7 @@ package com.pbit.api.support;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
 
+import com.pbit.api.global.auth.OAuthBrowserCookieFactory;
 import com.pbit.api.global.auth.RefreshCookieProperties;
 import com.pbit.api.global.auth.RefreshTokenCookieFactory;
 
@@ -13,6 +14,11 @@ public class TestCookieConfig {
 	@Bean
 	RefreshTokenCookieFactory refreshTokenCookieFactory() {
 		return new RefreshTokenCookieFactory(TestJwtConfig.PROPERTIES, new RefreshCookieProperties(true));
+	}
+
+	@Bean
+	OAuthBrowserCookieFactory oAuthBrowserCookieFactory() {
+		return new OAuthBrowserCookieFactory(new RefreshCookieProperties(true));
 	}
 
 }
