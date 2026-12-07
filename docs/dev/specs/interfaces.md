@@ -1,7 +1,7 @@
 # 인터페이스 계약 — Spring Boot ↔ FastAPI
 
-> 담당: 백엔드 · LLM 파트 공동 — 양쪽 승인 후 확정 · 상태: 초안 · 작성일: 2026-11-14 · 최종 수정: 2026-11-19
-> 관련 이슈: KAN-66 · KAN-43
+> 담당: 백엔드 · LLM 파트 공동 — 양쪽 승인 후 확정 · 상태: 초안 · 작성일: 2026-11-14 · 최종 수정: 2026-12-02
+> 관련 이슈: KAN-66 · KAN-43 · KAN-85
 > 기준 문서: LLM 파트 기술 명세서 v1.0 · 백엔드 기술 기획서 v1.0
 
 ---
@@ -44,7 +44,7 @@ flowchart LR
 | **FastAPI는 DB에 직접 붙지 않는다** | 회차 간 비교(전이율·성장률·baseline)는 Spring Boot가 DB로 계산한다. AI 서버에 상태를 두면 익스텐션과 웹이 서로 다른 값을 보게 된다. |
 | **FastAPI는 `channel`을 판단에 쓰지 않는다** | 로깅 필드로만 전달받는다. 엔진 안에 사이드바/웹 분기를 넣으면 같은 사용자가 화면에 따라 다른 레벨을 받는다. |
 | **FastAPI는 한 번의 요청 안에서만 판단한다** | 한 번의 호출에 들어온 프롬프트 하나를 채점할 뿐이다. "지난번보다 나아졌는가"는 백엔드 질문이다. |
-| **AI 서버는 외부에 직접 노출하지 않는다** | 보안 그룹에서 Spring Boot(EC2 #1)만 허용한다. 익스텐션이 FastAPI를 직접 호출하지 않는다. 모든 요청은 `X-Internal-Token`으로 검증한다. |
+| **AI 서버는 외부에 직접 노출하지 않는다** | 보안 그룹에서 Spring Boot(EC2 #1)만 허용한다. 익스텐션이 FastAPI를 직접 호출하지 않는다. 모든 요청은 `X-Internal-Token`으로 검증한다 (`/health`·`/ready`는 제외, 3.2). |
 | **FastAPI는 snake_case·소문자 열거형을 유지한다** | 표기 변환은 Spring AI 연동 DTO 한 곳에서 한다 (7장). |
 | **`prompt_text`는 AI 서버 로그에 남기지 않는다** | 원문 보관은 DB 단일 창구다 (7.3). 검증 에러 응답에도 입력값을 되돌려 담지 않는다. |
 
@@ -137,11 +137,12 @@ sequenceDiagram
 | --- | --- | --- |
 | `GET` | `/health` | 프로세스 생존 확인 (Nginx·Docker 헬스체크용. ALB는 EC2 #1 앞에만 있다 — architecture 2.3) |
 | `GET` | `/ready` | 루브릭·템플릿 로드 완료 + LLM 키 유효성. 실패 시 503 `RUBRIC_NOT_LOADED` |
-| `GET` | `/v1/rubric/version` | 현재 `rubric_version`, 요소 목록, `element_set_size` |
+| `GET` | `/v1/rubric/version` | 현재 `rubric_version`, 요소 목록, `element_set_size` (3.13) |
 | `GET` | `/v1/tasks/{domain}` | 도메인별 고정 진단 과제 문구 |
-| `POST` | `/v1/ambiguity/check` | 모호표현 검출만 단독 호출 (드릴다운 자유 입력 검증용, LLM 미사용) |
+| `POST` | `/v1/ambiguity/check` | 모호표현 검출만 단독 호출 (드릴다운 자유 입력 검증용, LLM 미사용) (3.12) |
 
-- `/health`·`/ready`의 `X-Internal-Token` 요구 여부는 미정이다 (헬스체크 주체가 토큰 없이 부를 수 있어야 함).
+- `/health`·`/ready`는 `X-Internal-Token` 없이 허용한다. 헬스체크 주체(Nginx·Docker)가 토큰 없이 부를 수 있어야 하기 때문이다. Spring의 `/actuator/health`도 인증 없이 허용한다 (9장 논의 사항 11).
+- `/health`는 프로세스가 떠 있으면 `200`과 본문 `{"status": "ok"}`를 반환한다.
 
 ### 3.3 `POST /v1/analyze`
 
@@ -249,14 +250,15 @@ sequenceDiagram
 | --- | --- |
 | `level` | `degraded`면 **`null`**이다. 레벨 이력 INSERT·사용자 레벨 갱신을 하지 않는다 (`model-design.md` 1.10) |
 | `level.mutable` | `mode=diagnose`일 때만 `true`. **`false`면 이 응답의 레벨로 사용자 레벨을 덮어쓰면 안 된다.** 연습·점검은 표시용이다 |
-| `level.measured_level` | `beginner` · `intermediate` · `advanced`. DB 표기 `LV1`~`LV3` 대응은 9장 논의 사항 2 |
+| `level.measured_level` | `beginner` · `intermediate` · `advanced` 세 값뿐이다. DB 표기는 `LV1` · `LV2` · `LV3`로 대응한다 (7.2, 9장 논의 사항 2) |
 | `level.next_level_threshold` | 연습 결과 화면의 `체크리스트 2/6 → 4/6 (다음 레벨 기준 4/6)` 표기에 그대로 쓴다 |
 | `axis_logging` | **저장만 한다.** 화면에 수치로 노출하지 않는다 (`model-design.md` 2.1) |
 | `meta.degraded` | `true`면 LLM 요소 판정이 실패한 것이다. `elements`·`level`·`metrics.fulfillment_rate`·`metrics.fulfilled_count`는 `null`, `ambiguity`와 `prompt_char_len`·`revision_count`만 들어 있다. 이벤트는 저장하되 성장 그래프 집계에서 제외 |
 | `meta.warnings` | `JUDGE_TIMEOUT`, `SPAN_MISMATCH` 등 200 응답 안의 표시 코드 (3.10). 에러가 아니다 |
 | `meta.rubric_version` | 이벤트 로그에 **반드시** 같이 적재한다. 없으면 시계열 비교가 통째로 무효화된다 |
 | `elements` | DB JSONB에 **응답 원문 그대로** 저장한다 (7.1). 요소 키도 바꾸지 않는다 |
-| `elements.clarity` | LLM이 아니라 모호표현 검출기(코드)가 결정한다. `ambiguity.hits`가 비어 있으면 `true` |
+| `ambiguity.hits` | 검출 위치를 담은 객체 배열이다 — `{ "text", "start", "end", "rule" }`. 구조·규칙은 3.12 `hits` 규칙 |
+| `elements.clarity` | LLM이 아니라 모호표현 검출기(코드)가 결정한다. 판정 규칙은 `model-design.md` 6.3 |
 
 ### 3.4 `POST /v1/assemble/after`
 
@@ -363,15 +365,17 @@ sequenceDiagram
 
 ### 3.7 스키마 미작성 엔드포인트
 
-v1.0 명세에 요청/응답 스키마가 없어 구현 전에 이 문서에 추가해야 한다.
+v1.0 명세에 요청/응답 스키마가 없어 구현 전에 이 문서에 추가해야 한다. 작성한 스키마는 3.12부터 새 절로 붙인다 (다른 문서가 3.8~3.11 번호를 참조하므로 기존 절 번호는 바꾸지 않는다).
 
 | 엔드포인트 | 상태 |
 | --- | --- |
 | `POST /v1/generate/answers` | 미작성. 응답은 `answers.before` / `answers.after` (3.4와 동일 구조) 예정 |
-| `POST /v1/review/probe` | Request 미작성 |
+| `POST /v1/review/probe` | Request 미작성 — 점검 모드 구현 때 작성 |
 | `POST /v1/practice/blank` | 미작성 |
 | `POST /v1/summarize/reason` | 미작성 |
-| `GET /v1/rubric/version`, `GET /v1/tasks/{domain}`, `POST /v1/ambiguity/check` | 미작성 |
+| `POST /v1/ambiguity/check` | 작성 (3.12) |
+| `GET /v1/rubric/version` | 작성 (3.13) |
+| `GET /v1/tasks/{domain}` | 미작성 — 도메인별 진단 과제 수·문구 미정 (`system-design.md` 7장 7번) 확정 후 |
 
 ### 3.8 공통 규칙
 
@@ -415,18 +419,23 @@ flowchart TB
     "rubric_version": "v1.0"
   },
   "fallback": {
-    "ambiguity": { "hits": ["간단하게"], "matched_rules": ["vague_quantity"] },
-    "metrics": { "prompt_char_len": 22, "revision_count": 0 }
+    "ambiguity": {
+      "hits": [{ "text": "간단하게", "start": 18, "end": 22, "rule": "vague_quantity" }],
+      "matched_rules": ["vague_quantity"]
+    },
+    "metrics": { "prompt_char_len": 27, "revision_count": 0 }
   }
 }
 ```
+
+- 예시 원문: `이번 분기 캠페인 성과 보고서를 간단하게 작성해줘` (27자, `간단하게`는 18~22)
 
 | 필드 | 규칙 |
 | --- | --- |
 | `code` | Spring은 **HTTP 상태가 아니라 `code`로** 대응을 고른다 (6.2) |
 | `user_message` | **그대로 화면에 띄워도 되는 문구**다. Spring이 `userMessage`로 전달한다 (6.1). 카피 가드레일(평가어 금지)이 적용되어 있다 |
 | `message` | 개발자용. Spring 로그에만 남고 프론트로 나가지 않는다 (6.1). **입력값(`prompt_text`)을 담지 않는다** |
-| `fallback` | 코드로 계산한 값(모호표현·글자 수)만 담는다. 요소 판정이 없으므로 **레벨·충족률은 담지 않는다** (`model-design.md` 1.10). 점검·연습은 이것으로 축소 화면을, 진단은 재시도 안내만 띄운다. `502 JUDGE_INVALID_JSON`에는 항상 동봉한다 |
+| `fallback` | 코드로 계산한 값(모호표현·글자 수)만 담는다. `ambiguity`의 구조·규칙은 3.12 `hits` 규칙. 요소 판정이 없으므로 **레벨·충족률은 담지 않는다** (`model-design.md` 1.10). 점검·연습은 이것으로 축소 화면을, 진단은 재시도 안내만 띄운다. `502 JUDGE_INVALID_JSON`에는 항상 동봉한다 |
 
 | code | HTTP | retryable | 발생 조건 | 화면 처리 |
 | --- | --- | --- | --- | --- |
@@ -459,6 +468,109 @@ flowchart TB
 | 멱등성 | 같은 `Idempotency-Key`는 60초간 같은 응답을 반환한다. 같은 프롬프트가 두 번 채점돼 로그가 중복되는 것을 막는다. 키는 프론트가 만들고 Spring이 그대로 전달한다 (5.2). 캐시 대상은 9장 #8(LLM 제안 B) |
 | 로그 | `request_id`(=`X-Request-Id`), `mode`, `domain`, `rubric_version`, `latency_ms`, `retry_count`, `degraded`를 구조화 로그로 남긴다. **`prompt_text`는 AI 서버 로그에 남기지 않는다** |
 | 알림 | `degraded` 비율 5% 초과 또는 `JUDGE_INVALID_JSON` 연속 10건 시 알림 (클라우드 협의) |
+
+### 3.12 `POST /v1/ambiguity/check`
+
+모호표현 검출만 단독으로 실행한다. LLM을 호출하지 않는다 (`model-design.md` 6장). Spring은 드릴다운 **자유 입력** 값이 모호한지 판단할 때 쓴다 (`model-design.md` 6.4).
+
+**헤더**
+
+| 헤더 | 규칙 |
+| --- | --- |
+| `X-Internal-Token` | 필수. 불일치 시 `401 UNAUTHORIZED` (5.1) |
+| `X-Request-Id` | 받는다. 응답 `meta.request_id`에 기록한다 (5.1) |
+| `Idempotency-Key` | 요구하지 않는다. 부작용이 없고 같은 입력에는 항상 같은 결과를 낸다 |
+
+**Request**
+
+```json
+{
+  "text": "적당히 짧게",
+  "language": "ko"
+}
+```
+
+| 필드 | 타입 | 필수 | 비고 |
+| --- | --- | --- | --- |
+| `text` | string (1~4000자) | ✅ | 검사할 문자열. 범위를 벗어나면 `400 VALIDATION_ERROR` |
+| `language` | `ko` | ✅ | 모르는 값이면 `400 VALIDATION_ERROR` (3.8) |
+
+- 요청 본문에 `request_id`를 두지 않는다. 요청 추적값의 기준은 `X-Request-Id` 헤더다 (5.1).
+- `PROMPT_TOO_SHORT`는 적용하지 않는다. 드릴다운 값은 짧은 것이 정상이다.
+
+**Response (200)**
+
+```json
+{
+  "meta": {
+    "request_id": "3f2a...",
+    "rubric_version": "v1.0"
+  },
+  "ambiguity": {
+    "hits": [
+      { "text": "적당히", "start": 0, "end": 3, "rule": "delegation" },
+      { "text": "짧게", "start": 4, "end": 6, "rule": "vague_quantity" }
+    ],
+    "matched_rules": ["delegation", "vague_quantity"]
+  },
+  "clarity": false
+}
+```
+
+| 필드 | 규칙 |
+| --- | --- |
+| `meta` | `request_id`(= `X-Request-Id`)와 `rubric_version`만 담는다. 모호표현 사전은 루브릭 버전에 포함된다 |
+| `ambiguity.hits` | 검출 목록. 아래 `hits` 규칙을 따른다 |
+| `ambiguity.matched_rules` | `hits`에 나온 `rule`의 중복 없는 목록. `hits`에 처음 나온 순서 |
+| `clarity` | `/v1/analyze`의 `elements.clarity`와 같은 규칙이다 (3.3, `model-design.md` 6.3). **Spring은 드릴다운 자유 입력이 모호한지를 이 값으로 판단한다** — `false`면 모호한 값으로 보고 충족에서 제외한다 (`model-design.md` 6.4) |
+
+**`hits` 규칙** — 3.3 `/v1/analyze`의 `ambiguity`, 3.10 `fallback.ambiguity`도 같은 구조·규칙을 따른다.
+
+| 항목 | 규칙 |
+| --- | --- |
+| 구조 | `{ "text", "start", "end", "rule" }` 객체 배열 |
+| `text` | 원문에서 잘라낸 문자열 (`원문[start:end]`) |
+| `start` / `end` | 코드포인트 기준 (3.8). `end`는 포함하지 않는다 |
+| `rule` | 검출 규칙의 카테고리 키 (`model-design.md` 6.1): `delegation` · `vague_quantity` · `hedge` · `vague_quality` · `vague_reference`. 패턴(6.2)으로 잡은 검출도 그 패턴의 카테고리 키를 쓴다 |
+| 담는 범위 | 가중치 `low`를 포함한 모든 검출을 담는다. 예외 문구(6.1 `exception`)에 해당하는 구간은 담지 않는다 (6.3) |
+| 가중치 | 응답에 넣지 않는다. 가중치 판정 결과는 `clarity`로 나간다 |
+| 겹침 | 구간이 겹치면 가장 긴 매칭 하나만 담는다. 길이가 같으면 먼저 시작하는 것, 시작 위치도 같으면 사전 term(6.1)을 패턴(6.2)보다 우선한다. 같은 표현이 다른 위치에 또 나오면 각각 담는다 |
+| 정렬 | `start` 오름차순 |
+
+**에러** (형식은 3.10)
+
+| code | HTTP | 발생 조건 |
+| --- | --- | --- |
+| `VALIDATION_ERROR` | 400 | `text` 누락·길이 위반, 모르는 `language` |
+| `UNAUTHORIZED` | 401 | `X-Internal-Token` 불일치 |
+| `RUBRIC_NOT_LOADED` | 503 | 모호표현 사전 로드 전 또는 로드 실패 |
+
+### 3.13 `GET /v1/rubric/version`
+
+현재 적용 중인 루브릭 버전과 형식 요소 목록을 반환한다. 헤더 규칙은 3.12와 같다.
+
+**Response (200)**
+
+```json
+{
+  "rubric_version": "v1.0",
+  "elements": ["purpose", "audience", "length", "format", "persona", "clarity"],
+  "element_set_size": 6
+}
+```
+
+| 필드 | 규칙 |
+| --- | --- |
+| `rubric_version` | `/v1/analyze` 응답의 `meta.rubric_version`과 같은 값 |
+| `elements` | 요소 키 문자열 배열. 순서는 `model-design.md` 4.3 요소 정의 순서다. 판정 질문·판정 주체는 담지 않는다 |
+| `element_set_size` | `elements`의 개수 |
+
+**에러** (형식은 3.10)
+
+| code | HTTP | 발생 조건 |
+| --- | --- | --- |
+| `UNAUTHORIZED` | 401 | `X-Internal-Token` 불일치 |
+| `RUBRIC_NOT_LOADED` | 503 | 루브릭 로드 전 또는 로드 실패 |
 
 ---
 
@@ -510,7 +622,7 @@ FastAPI는 LLM 호출을 내부에서 이미 재시도한다 (최대 2회, 0.5s 
 
 | 헤더 | 만드는 곳 | 규칙 |
 | --- | --- | --- |
-| `X-Internal-Token` | 환경변수 `AI_INTERNAL_TOKEN` (Spring·FastAPI 같은 이름·같은 값, 생성·보관: 클라우드 — `docs/ops/env.md` 1·2절) | 모든 요청에 포함. 불일치 시 FastAPI는 401 |
+| `X-Internal-Token` | 환경변수 `AI_INTERNAL_TOKEN` (Spring·FastAPI 같은 이름·같은 값, 생성·보관: 클라우드 — `docs/ops/env.md` 1·2절) | 모든 요청에 포함 (`/health`·`/ready`는 제외, 3.2). 불일치 시 FastAPI는 401 |
 | `X-Request-Id` | Spring (`RequestIdFilter`, UUID) | 클라이언트 요청 1건의 ID를 FastAPI까지 그대로 전파. FastAPI는 로그와 응답 `meta.request_id`에 기록. **요청 추적값의 기준은 헤더다** |
 | `Idempotency-Key` | 프론트 (UUID) | Spring은 받은 키를 그대로 전달한다. 새로 만들지 않는다 |
 - 헤더를 기준으로 하는 이유: 본문을 해석하기 전에 읽을 수 있어, 본문이 깨진 요청(400)도 로그에 ID가 남는다. 같은 값을 본문에 다시 두면 값이 어긋났을 때 기준이 애매해진다 (논의 사항 1).
@@ -613,7 +725,7 @@ FastAPI ── 60초 안에 같은 키면 같은 응답 반환 (3.11)
 | # | 내용 | 확인할 파트 | 상태 |
 | --- | --- | --- | --- |
 | 1 | 요청 본문의 `request_id`를 빼고 `X-Request-Id` 헤더만 쓰기 (응답 `meta.request_id`는 유지) | LLM | 확인 필요 |
-| 2 | 측정 레벨 값이 `beginner` · `intermediate` · `advanced` 세 개뿐인지. 맞으면 `LV1` · `LV2` · `LV3`에 대응 | LLM | 확인 필요 |
+| 2 | 측정 레벨 값이 `beginner` · `intermediate` · `advanced` 세 개뿐인지. 맞으면 `LV1` · `LV2` · `LV3`에 대응 | LLM | **확정** — 세 값뿐이다. `LV1` · `LV2` · `LV3`에 대응 (3.3, 7.2) |
 | 3 | 첫 요청이 처리 중일 때 같은 `Idempotency-Key`가 오면 기다렸다 같은 결과를 주는지, 새로 처리하는지 | LLM | 확인 필요 |
 | 4 | 내부 토큰 생성·보관 담당. 변수 이름이 Spring `AI_INTERNAL_TOKEN`, FastAPI `INTERNAL_TOKEN`으로 다르고 값은 같아야 한다 | LLM, 클라우드 | **확정** — 양쪽 모두 `AI_INTERNAL_TOKEN`, 생성·보관 클라우드 (5.1, `env.md` 1·2절) |
 | 5 | 재시도 버튼은 같은 키, 프롬프트 수정 후 재제출은 새 키 | 프론트 | 확인 필요 |
@@ -622,7 +734,7 @@ FastAPI ── 60초 안에 같은 키면 같은 응답 반환 (3.11)
 | 8 | **(LLM 제안 B) 멱등성 캐시 대상 + 재시도 키.** 실패 응답을 캐시하면 같은 키로 재시도해도 60초 동안 같은 실패만 받는다. **정상 200만 캐시하고 4xx·5xx·`degraded`는 캐시하지 않는 안** — Spring 캐시도 같은 규칙 필요. 현재 웹 클라이언트(`frontend/web/src/api/client.ts`)는 호출마다 새 키를 만들어, #5(재시도 버튼은 같은 키)를 유지하려면 호출하는 쪽이 키를 넘길 수 있는 옵션이 필요하다 (5.2, 4.2) | 백엔드, 프론트 | 제안 |
 | 9 | **(LLM 제안 C) Uvicorn 워커 2개와 메모리 캐시.** 워커마다 캐시가 따로라 중복을 못 막는다. 워커 1개 또는 공유 저장소 (5.2, `architecture.md` 2.6) | LLM, 클라우드 | 제안 |
 | 10 | **(LLM 제안 D) Nginx가 직접 내는 응답의 대응.** Nginx 504(30s 절단)·413(1MB 초과)는 FastAPI `error` 봉투가 없다. 6.2 대응표에 추가 필요 (예: 둘 다 `AI_UNAVAILABLE`/`INTERNAL_ERROR`) | 백엔드, 클라우드 | 제안 |
-| 11 | **(LLM 제안 E) `/health`·`/ready` 인증.** 헬스체크는 토큰 없이 허용할지 (3.2) | LLM, 클라우드 | 제안 |
+| 11 | **(LLM 제안 E) `/health`·`/ready` 인증.** 헬스체크는 토큰 없이 허용할지 (3.2) | LLM, 클라우드 | **확정** — 토큰 없이 허용 (1.2, 3.2, 5.1) |
 
 ---
 
@@ -640,3 +752,5 @@ FastAPI ── 60초 안에 같은 키면 같은 응답 반환 (3.11)
 | 2026년 11월 14일 | BE 초안 작성 (4–10장) | 백엔드 |
 | 2026-11-19 | LLM 작성분(1–3장) 반영, Notion 초안을 저장소로 이관 | LLM |
 | 2026-11-19 | 4–10장 "LLM 명세 x.x" 참조를 문서 안 절 번호로 변경, 내부 토큰 `AI_INTERNAL_TOKEN` 통일(9장 #4 확정), `fallback` 구성 수정, LLM 제안 A–E를 9장 #7–11로 병합 | LLM |
+| 2026-12-02 | `ambiguity.hits` 위치 정보 객체화·`clarity` 기준 정리(3.3·3.10), 3.12 `POST /v1/ambiguity/check`·3.13 `GET /v1/rubric/version` 작성, 3.7 표 갱신, 9장 #2(측정 레벨 값)·#11(헬스체크 인증) 확정 | LLM |
+| 2026-12-02 | 3.2 `/health` 응답 본문(`{"status": "ok"}`) 정의 | LLM |

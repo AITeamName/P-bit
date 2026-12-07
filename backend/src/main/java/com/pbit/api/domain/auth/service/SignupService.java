@@ -4,6 +4,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
 import java.util.Set;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 import org.hibernate.exception.ConstraintViolationException;
@@ -13,10 +14,12 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.pbit.api.domain.auth.dto.request.SignupRequest;
+import com.pbit.api.domain.auth.dto.request.SignupRequest.Agreement;
 import com.pbit.api.domain.auth.entity.ClientType;
 import com.pbit.api.domain.term.entity.Term;
 import com.pbit.api.domain.term.entity.TermCode;
 import com.pbit.api.domain.term.repository.TermRepository;
+import com.pbit.api.domain.user.entity.AuthProvider;
 import com.pbit.api.domain.user.entity.User;
 import com.pbit.api.domain.user.entity.UserTermAgreement;
 import com.pbit.api.domain.user.repository.UserRepository;
@@ -32,9 +35,10 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class SignupService {
 
-	// V1__init.sql의 UNIQUE 제약 이름 (PostgreSQL 기본 이름)
+	// V1__init.sql의 UNIQUE 이름. 앞의 둘은 PostgreSQL 기본 이름이다
 	private static final String EMAIL_UNIQUE = "users_email_key";
 	private static final String NICKNAME_UNIQUE = "users_nickname_key";
+	private static final String PROVIDER_UNIQUE = "uq_users_provider";
 
 	private final UserRepository userRepository;
 	private final UserTermAgreementRepository userTermAgreementRepository;
@@ -62,11 +66,32 @@ public class SignupService {
 			throw new BusinessException(ErrorCode.PASSWORD_MISMATCH);
 		}
 
+		String email = UserRules.normalizeEmail(request.email());
+		return register(email, request.nickname(), request.agreements(),
+			now -> User.createLocal(email, passwordEncoder.encode(request.password()), request.nickname(), now));
+	}
+
+	// Google 신규 가입. 이메일은 사용자 입력이 아니라 Google이 인증한 값이다.
+	// 검사 순서: 이미 가입한 Google 회원 → 필수 약관 → 이메일 중복 → 닉네임 중복
+	@Transactional
+	public SignupResult signupGoogle(GoogleProfile profile, String nickname, List<Agreement> agreements) {
+		// 같은 토큰으로 두 번 가입하면 두 번째는 이미 쓴 토큰이다
+		if (userRepository.findByProviderAndProviderId(AuthProvider.GOOGLE, profile.providerId()).isPresent()) {
+			throw new BusinessException(ErrorCode.SIGNUP_TOKEN_INVALID);
+		}
+
+		String email = UserRules.normalizeEmail(profile.email());
+		return register(email, nickname, agreements,
+			now -> User.createGoogle(email, profile.providerId(), nickname, now));
+	}
+
+	// 필수 약관·중복을 확인하고 회원과 약관 동의를 저장한 뒤 토큰을 발급한다
+	private SignupResult register(String email, String nickname, List<Agreement> agreements, Function<Instant, User> userFactory) {
 		Instant now = clock.instant();
 		List<Term> currentTerms = termRepository.findAllCurrent(now);
-		Set<TermCode> agreedCodes = request.agreements().stream()
-			.filter(SignupRequest.Agreement::agreed)
-			.map(SignupRequest.Agreement::termCode)
+		Set<TermCode> agreedCodes = agreements.stream()
+			.filter(Agreement::agreed)
+			.map(Agreement::termCode)
 			.collect(Collectors.toSet());
 		boolean allRequiredAgreed = currentTerms.stream()
 			.filter(Term::isRequired)
@@ -75,15 +100,14 @@ public class SignupService {
 			throw new BusinessException(ErrorCode.REQUIRED_TERMS_NOT_AGREED);
 		}
 
-		String email = UserRules.normalizeEmail(request.email());
 		if (userRepository.existsByEmail(email)) {
 			throw new BusinessException(ErrorCode.EMAIL_DUPLICATED);
 		}
-		if (userRepository.existsByNickname(request.nickname())) {
+		if (userRepository.existsByNickname(nickname)) {
 			throw new BusinessException(ErrorCode.NICKNAME_DUPLICATED);
 		}
 
-		User user = saveUser(User.createLocal(email, passwordEncoder.encode(request.password()), request.nickname(), now));
+		User user = saveUser(userFactory.apply(now));
 
 		userTermAgreementRepository.saveAll(currentTerms.stream()
 			.map(term -> new UserTermAgreement(user.getId(), term.getId(), agreedCodes.contains(term.getCode()), now))
@@ -95,8 +119,8 @@ public class SignupService {
 			user.isOnboardingCompleted(), refreshToken.rawToken());
 	}
 
-	// 중복 확인과 저장 사이에 같은 이메일·닉네임으로 동시에 가입하면 DB UNIQUE에서 걸린다.
-	// 이때도 500이 아니라 중복 에러 코드로 응답한다
+	// 중복 확인과 저장 사이에 같은 이메일·닉네임·Google 회원으로 동시에 가입하면 DB UNIQUE에서 걸린다.
+	// 이때도 500이 아니라 확인에서 걸린 것과 같은 에러 코드로 응답한다
 	private User saveUser(User user) {
 		try {
 			return userRepository.saveAndFlush(user);
@@ -107,6 +131,9 @@ public class SignupService {
 			}
 			if (NICKNAME_UNIQUE.equalsIgnoreCase(constraint)) {
 				throw new BusinessException(ErrorCode.NICKNAME_DUPLICATED);
+			}
+			if (PROVIDER_UNIQUE.equalsIgnoreCase(constraint)) {
+				throw new BusinessException(ErrorCode.SIGNUP_TOKEN_INVALID);
 			}
 			throw e;
 		}

@@ -58,8 +58,33 @@
 | `TOKEN_INVALID` | Access 없음·위조·회원 없음 | 로그인 화면으로 |
 | `REFRESH_TOKEN_INVALID` | Refresh 없음·만료·폐기·이미 사용 | 로그인 화면으로 |
 | `INVALID_CREDENTIALS` | 로그인 이메일·비밀번호 불일치 | 로그인 폼에 `userMessage` 표시 |
+| `OAUTH_CODE_INVALID` | Google 로그인 code를 서버가 모름·만료·이미 사용·다른 브라우저 | 로그인 화면으로 |
+| `SIGNUP_TOKEN_INVALID` | signupToken 위조·만료·이미 사용·다른 브라우저 | Google 로그인부터 다시 |
 
 - 여러 요청이 동시에 `TOKEN_EXPIRED`를 받으면 재발급은 한 번만 하고 나머지는 그 결과를 기다린다. Refresh는 한 번 쓰면 폐기되므로 동시에 두 번 부르면 하나는 `REFRESH_TOKEN_INVALID`가 된다.
+
+### 2.5 Google 로그인 (웹)
+
+시작은 브라우저를 `GET /oauth2/authorization/google?client=web`으로 이동시킨다. `/api/v1`이 붙지 않고 `fetch`로 부르지 않는다. 화면 이동(302)이라 Swagger에 나오지 않으므로 여기에 적는다.
+
+- `client=web`은 지금 서버가 읽지 않는다. 익스텐션 로그인이 생기면 웹과 구분하려고 남겨 둔 값이라 웹은 그대로 붙인다.
+
+| Google 인증 결과 | 302 이동 |
+| --- | --- |
+| 기존 Google 회원 | `{WEB}/auth/callback?code=...` |
+| 신규 | `{WEB}/join/nickname?signupToken=...` |
+| 같은 이메일의 이메일 가입(LOCAL) 회원이 있음 | `{WEB}/login?error=email_exists` |
+| 실패·취소·이메일 미인증·탈퇴 회원 | `{WEB}/login?error=oauth_failed` |
+
+| 다음 호출 | 보내는 값 | 결과 |
+| --- | --- | --- |
+| `POST /auth/oauth/exchange` | `code` (60초, 1회용) | 로그인과 같다. 본문에 Access, `Set-Cookie`로 Refresh |
+| `POST /auth/oauth/signup` | `signupToken` (10분, 1회용), `nickname`, `agreements` | 가입과 같다. 201, 본문에 Access, `Set-Cookie`로 Refresh |
+
+- 기존 회원은 이메일이 아니라 Google 고유 ID로 찾는다.
+- `code`와 `signupToken`은 의미 없는 랜덤 문자열이다. 주소에 실리므로 개인정보를 넣지 않는다.
+- 두 값은 Google 로그인을 한 브라우저에서만 쓸 수 있다. 서버가 심은 `HttpOnly` 쿠키 `oauth_browser`로 확인하므로 웹은 `credentials: 'include'`로 보낸다.
+- 두 값은 서버 메모리에 둔다. 서버가 재시작되면 사라지므로 Google 로그인부터 다시 한다.
 
 ## 3. 에러 응답
 
@@ -104,6 +129,8 @@
 | `TOKEN_EXPIRED` | 401 | 로그인이 만료되었어요. | Access 만료 |
 | `TOKEN_INVALID` | 401 | 다시 로그인해주세요. | Access 없음·위조 |
 | `REFRESH_TOKEN_INVALID` | 401 | 다시 로그인해주세요. | Refresh 문제 |
+| `OAUTH_CODE_INVALID` | 401 | 다시 로그인해주세요. | 모르는 exchange code·만료(60초)·이미 사용·다른 브라우저 |
+| `SIGNUP_TOKEN_INVALID` | 401 | 가입 시간이 지났어요. 다시 시도해주세요. | signupToken 위조·만료(10분)·이미 사용·다른 브라우저 |
 | `FORBIDDEN` | 403 | 접근 권한이 없어요. | 다른 사용자의 데이터 |
 | `NOT_FOUND` | 404 | 요청한 주소를 찾을 수 없어요. | 없는 경로 |
 | `TERM_NOT_FOUND` | 404 | 약관을 찾을 수 없어요. | 없는 약관 코드 |
@@ -126,4 +153,6 @@ AI 연동 에러 코드(`AI_TIMEOUT` 등)는 AI 연동 API 구현 시 추가한�
 | 날짜 | 내용 | 작성 |
 | --- | --- | --- |
 | 2026-11-23 | 공통 규칙 작성. 엔드포인트별 명세는 Swagger로 대체 (KAN-81) | 백엔드(BE) |
+| 2026-11-29 | Google 로그인 흐름과 에러 코드 2개 추가 (KAN-68) | 백엔드(BE) |
 | 2026-12-01 | 에러 코드 `SESSION_STATE_INVALID` 추가 (KAN-89) | 백엔드(BE) |
+| 2026-12-02 | 2.5 `client=web` 설명 추가 (KAN-68 리뷰) | 백엔드(BE) |

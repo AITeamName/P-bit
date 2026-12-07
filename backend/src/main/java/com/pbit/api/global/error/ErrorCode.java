@@ -24,6 +24,8 @@ public enum ErrorCode {
 	TOKEN_EXPIRED(HttpStatus.UNAUTHORIZED, "로그인이 만료되었어요.", false),
 	TOKEN_INVALID(HttpStatus.UNAUTHORIZED, "다시 로그인해주세요.", false),
 	REFRESH_TOKEN_INVALID(HttpStatus.UNAUTHORIZED, "다시 로그인해주세요.", false),
+	OAUTH_CODE_INVALID(HttpStatus.UNAUTHORIZED, "다시 로그인해주세요.", false),
+	SIGNUP_TOKEN_INVALID(HttpStatus.UNAUTHORIZED, "가입 시간이 지났어요. 다시 시도해주세요.", false),
 
 	// 코칭 세션
 	SESSION_STATE_INVALID(HttpStatus.CONFLICT, "진행 순서가 맞지 않아요. 처음부터 다시 시도해주세요.", false),

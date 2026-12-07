@@ -1,6 +1,6 @@
 # LLM 파트 스택·선택 근거
 
-> 담당: LLM · 최종 수정: 2026-11-19
+> 담당: LLM · 최종 수정: 2026-12-02
 > 출처: AI 파트 기술 명세서 v1.0 1.1 · `docs/dev/specs/architecture.md` 2절 · `docs/ops/env.md` 2절
 
 AI 서버(`ai-server/`)를 무엇으로 만들고 왜 그렇게 골랐는지만 적는다.
@@ -19,9 +19,9 @@ AI 서버(`ai-server/`)를 무엇으로 만들고 왜 그렇게 골랐는지만 
 
 | 레이어 | 선택 | 선택 근거 · 비고 |
 | --- | --- | --- |
-| 언어 / 런타임 | Python | 버전 미정 |
+| 언어 / 런타임 | Python **3.12** | README 사전 요구사항(Python 3.12+)과 맞춘다 |
 | 패키지 관리 | uv | 로컬 실행 `uv run uvicorn src.main:app --reload --port 8001` (README) |
-| 품질 도구 | ruff(린트·포맷) · mypy(`src`) · pytest | PR 템플릿 검증 명령 기준. CI job은 코드가 생기면 추가 (deploy.md 1절) |
+| 품질 도구 | ruff(린트·포맷) · mypy(`src`) · pytest | PR 템플릿 검증 명령 기준. CI `ai-server` job이 같은 명령을 실행한다 (deploy.md 1절) |
 | 웹 프레임워크 | **FastAPI** | `pydantic v2` 기반 스키마 검증. 요청/응답 모델이 곧 인터페이스 명세 3장의 계약이다 |
 | ASGI 서버 | Uvicorn (`--workers 2`) | I/O 바운드(LLM 대기)라 워커 수보다 async 동시성이 중요하다. ⚠️ 워커 수는 2절 참고 |
 | 리버스 프록시 | Nginx | 타임아웃 상한(`proxy_read_timeout 30s`), 요청 크기 제한(`client_max_body_size 1m`) |
@@ -41,4 +41,3 @@ AI 서버(`ai-server/`)를 무엇으로 만들고 왜 그렇게 골랐는지만 
 | --- | --- |
 | 1 | **Uvicorn 워커 2개 vs 메모리 상태.** `Idempotency-Key` 60초 캐시를 프로세스 메모리에 두면 워커마다 따로 동작해 중복 요청을 못 막는다. 워커 1개로 줄이거나 공유 저장소를 쓸지 결정 필요 (architecture 2.6의 Spring 단일 인스턴스 원칙과 같은 문제) |
 | 2 | **S3 백업.** 기술 명세서 v1.0은 "루브릭 YAML 이미지 포함 + S3 백업, 부팅 시 S3 로드"였으나 architecture 2.3 AWS 구성에는 S3(루브릭)가 없다. 이미지 포함만으로 갈지 확인 필요 |
-| 3 | **Python 버전** 확정 |
