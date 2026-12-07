@@ -26,7 +26,7 @@ jobs:
     timeout-minutes: 5
     outputs:
       backend: ${{ steps.filter.outputs.backend }}
-      # ai: ${{ steps.filter.outputs.ai }}          # ai-server 코드가 생기면 주석 해제
+      ai-server: ${{ steps.filter.outputs.ai-server }}
       web: ${{ steps.filter.outputs.web }}
       # ext: ${{ steps.filter.outputs.ext }}        # frontend/extension 코드가 생기면 주석 해제
     steps:
@@ -38,8 +38,9 @@ jobs:
             backend:
               - 'backend/**'
               - '.github/workflows/ci.yml'
-            ai:
+            ai-server:
               - 'ai-server/**'
+              - '.github/workflows/ci.yml'
             web:
               - 'frontend/web/**'
               - '.github/workflows/ci.yml'
@@ -144,11 +145,46 @@ jobs:
       - name: Build
         run: npm run build
 
-  # 4) 브랜치 보호의 "필수 체크"는 이 job 하나만 지정한다.
+  # 4) AI 서버: uv로 설치 후 ruff·mypy·pytest (커밋 전 루틴과 같은 명령)
+  ai-server:
+    needs: changes
+    if: needs.changes.outputs.ai-server == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: ai-server
+    # env 없음 — 테스트에 필요한 값은 테스트 fixture로 넣는다 (CI에 비밀값·더미값을 두지 않음)
+    steps:
+      - uses: actions/checkout@v7
+
+      # uv 설치. ai-server/.python-version(3.12)을 읽고, uv.lock 기준으로 캐시한다
+      # setup-uv는 v8부터 메이저 태그(v10)를 만들지 않아 정확한 버전으로 지정한다
+      - uses: astral-sh/setup-uv@v10.4.1
+        with:
+          working-directory: ai-server
+          enable-cache: true
+
+      - name: Install
+        run: uv sync --locked
+
+      - name: Lint
+        run: uv run ruff check .
+
+      - name: Format check
+        run: uv run ruff format --check .
+
+      - name: Type check
+        run: uv run mypy src
+
+      - name: Test
+        run: uv run pytest -q
+
+  # 5) 브랜치 보호의 "필수 체크"는 이 job 하나만 지정한다.
   #    파트별 job이 건너뛰어져도(해당 폴더 변경 없음) 이 job이 결과를 대표한다.
   ci-result:
     if: always()
-    needs: [changes, backend, web]
+    needs: [changes, backend, web, ai-server]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -157,6 +193,7 @@ jobs:
           echo "changes: ${{ needs.changes.result }}"
           echo "backend: ${{ needs.backend.result }}"
           echo "web: ${{ needs.web.result }}"
+          echo "ai-server: ${{ needs.ai-server.result }}"
           if [[ "${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}" == "true" ]]; then
             echo "CI 실패 — 위 job 로그를 확인하세요."
             exit 1
