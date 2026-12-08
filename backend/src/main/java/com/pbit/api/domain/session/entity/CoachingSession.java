@@ -4,6 +4,8 @@ import java.time.Instant;
 import java.util.UUID;
 
 import com.pbit.api.domain.user.entity.Domain;
+import com.pbit.api.global.error.BusinessException;
+import com.pbit.api.global.error.ErrorCode;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -93,6 +95,19 @@ public class CoachingSession {
 	// 웹 온보딩 진단
 	public static CoachingSession startOnboarding(UUID userId, Domain domain, String taskId, Instant now) {
 		return new CoachingSession(userId, CoachingMode.DIAGNOSE, true, Channel.WEB, domain, taskId, now);
+	}
+
+	public boolean isInProgress() {
+		return status == SessionStatus.IN_PROGRESS;
+	}
+
+	// 진행 중인 세션만 완료할 수 있다
+	public void complete(Instant now) {
+		if (!isInProgress()) {
+			throw new BusinessException(ErrorCode.SESSION_STATE_INVALID);
+		}
+		this.status = SessionStatus.COMPLETED;
+		this.completedAt = now;
 	}
 
 	// 첫 판정에서만 기록한다. 이후 판정의 버전은 이벤트마다 남는다
