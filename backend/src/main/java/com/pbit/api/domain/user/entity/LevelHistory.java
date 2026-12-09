@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.UUID;
 
+import com.pbit.api.domain.event.entity.EventType;
 import com.pbit.api.domain.event.entity.PromptEvent;
 import com.pbit.api.domain.session.entity.CoachingSession;
 import com.pbit.api.global.error.BusinessException;
@@ -75,12 +76,14 @@ public class LevelHistory {
 		this.measuredAt = now;
 	}
 
-	// 레벨을 바꿀 수 있는 판정(진단, mutable)이고 정상 판정일 때만 확정한다.
-	// degraded면 레벨이 없어 확정하지 않는다 (model-design.md 1.10)
+	// 같은 세션의 첫 입력(INITIAL)이고, 레벨을 바꿀 수 있는(mutable) 정상 판정일 때만 확정한다 (erd.md 4.9).
+	// degraded면 레벨이 없어 확정하지 않는다 (model-design.md 1.10).
+	// API 호출 순서는 DiagnosisStepService가 먼저 막으므로, 여기까지 맞지 않는 이벤트가 오면 서버 코드의 잘못이다
 	public static LevelHistory confirm(CoachingSession session, PromptEvent event, Instant now) {
-		if (!event.isLevelMutable() || event.isDegraded() || event.getMeasuredLevel() == null
+		if (event.getEventType() != EventType.INITIAL || !event.isLevelMutable() || event.isDegraded()
+				|| event.getMeasuredLevel() == null || event.getFulfillmentRate() == null
 				|| !event.getSessionId().equals(session.getId())) {
-			throw new BusinessException(ErrorCode.SESSION_STATE_INVALID);
+			throw new BusinessException(ErrorCode.INTERNAL_ERROR);
 		}
 		return new LevelHistory(session, event, now);
 	}

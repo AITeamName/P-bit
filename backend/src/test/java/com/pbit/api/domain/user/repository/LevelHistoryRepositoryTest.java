@@ -29,6 +29,7 @@ import com.pbit.api.global.error.ErrorCode;
 import com.pbit.api.support.TestJwtConfig;
 
 // 실제 PostgreSQL(Flyway 스키마)에 진단 판정으로 레벨 이력을 저장한다. 테스트마다 롤백된다.
+// 확정할 수 없는 이벤트는 서버 코드의 잘못이라 INTERNAL_ERROR다
 @DataJpaTest
 @AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 class LevelHistoryRepositoryTest {
@@ -78,14 +79,14 @@ class LevelHistoryRepositoryTest {
 	void 레벨을_바꿀_수_없는_판정이면_확정하지_않는다() {
 		PromptEvent event = saveEvent(session, judgement(Level.LV2, false, false));
 
-		assertSessionStateInvalid(() -> LevelHistory.confirm(session, event, TestJwtConfig.NOW));
+		assertInternalError(() -> LevelHistory.confirm(session, event, TestJwtConfig.NOW));
 	}
 
 	@Test
 	void degraded_판정이면_확정하지_않는다() {
 		PromptEvent event = saveEvent(session, judgement(null, true, true));
 
-		assertSessionStateInvalid(() -> LevelHistory.confirm(session, event, TestJwtConfig.NOW));
+		assertInternalError(() -> LevelHistory.confirm(session, event, TestJwtConfig.NOW));
 	}
 
 	@Test
@@ -93,7 +94,14 @@ class LevelHistoryRepositoryTest {
 		CoachingSession other = start(userRepository.findById(session.getUserId()).orElseThrow());
 		PromptEvent event = saveEvent(other, judgement(Level.LV2, true, false));
 
-		assertSessionStateInvalid(() -> LevelHistory.confirm(session, event, TestJwtConfig.NOW));
+		assertInternalError(() -> LevelHistory.confirm(session, event, TestJwtConfig.NOW));
+	}
+
+	@Test
+	void 첫_입력이_아닌_판정이면_확정하지_않는다() {
+		PromptEvent event = saveEvent(session, EventType.ASSEMBLED, judgement(Level.LV3, true, false));
+
+		assertInternalError(() -> LevelHistory.confirm(session, event, TestJwtConfig.NOW));
 	}
 
 	private CoachingSession start(User user) {
@@ -102,7 +110,11 @@ class LevelHistoryRepositoryTest {
 	}
 
 	private PromptEvent saveEvent(CoachingSession target, Judgement judgement) {
-		return promptEventRepository.saveAndFlush(PromptEvent.record(target, EventType.INITIAL, 1,
+		return saveEvent(target, EventType.INITIAL, judgement);
+	}
+
+	private PromptEvent saveEvent(CoachingSession target, EventType eventType, Judgement judgement) {
+		return promptEventRepository.saveAndFlush(PromptEvent.record(target, eventType, 1,
 			"이번 분기 캠페인 성과 보고서를 작성해줘", 0, judgement, null, TestJwtConfig.NOW));
 	}
 
@@ -113,11 +125,11 @@ class LevelHistoryRepositoryTest {
 				"v1.0", "judge-model");
 	}
 
-	private static void assertSessionStateInvalid(ThrowingCallable callable) {
+	private static void assertInternalError(ThrowingCallable callable) {
 		assertThatThrownBy(callable)
 			.isInstanceOf(BusinessException.class)
 			.extracting(e -> ((BusinessException) e).getErrorCode())
-			.isEqualTo(ErrorCode.SESSION_STATE_INVALID);
+			.isEqualTo(ErrorCode.INTERNAL_ERROR);
 	}
 
 }
