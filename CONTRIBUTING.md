@@ -1,6 +1,6 @@
 # CONTRIBUTING
 
-> **최종 수정일:** 2026-11-29
+> **최종 수정일:** 2026-12-09
 > **기준 브랜치:** `develop` (기본 브랜치), `main` (배포/릴리즈)
 
 ---
@@ -14,7 +14,7 @@
 | 3 | 개발 및 커밋 | 진행 중 |
 | 4 | 원격 브랜치 push | 진행 중 |
 | 5 | 셀프 리뷰 후 Draft PR 생성 (base: `develop`, Stack이면 선행 브랜치) | 진행 중 |
-| 6 | Ready for review 전환, 팀 채널에 리뷰 요청 | PR 리뷰 중 |
+| 6 | 충돌 없음 · CI 성공 · 리뷰어 지정 확인 후 Ready for review 전환, 팀 채널에 리뷰 요청 (4.3) | PR 리뷰 중 |
 | 7 | 리뷰 반영 후 `Merge commit`으로 머지 | PR 리뷰 중 |
 | 8 | 병합된 브랜치 삭제, Jira 이슈 상태 변경 (QA가 필요하면 QA 대기) | 완료 / QA 대기 |
 | 9 | 팀원 전원 `git pull origin develop` | — |
@@ -302,11 +302,15 @@ Stack 후속 → 선행 브랜치 ✅ (선행 PR 머지 후 develop으로 변경
 ### 4.3 PR 절차
 
 1. 셀프 리뷰 (`docs/dev/ai/review-checklist.md`) — 미통과가 없어야 PR을 만듭니다
-2. Draft PR 생성 (base: `develop`, Stack PR은 선행 브랜치 · PR 템플릿 작성 · Stack이면 `🧱 stack` 라벨) 후 `Ready for review` 전환, 팀 채널에 리뷰 요청 💬
-3. 리뷰 반영 후 `Merge commit`으로 머지
-4. 병합된 브랜치 삭제
-5. Jira 이슈 상태 변경 (`완료`, QA가 필요하면 `QA 대기`)
-6. 팀원 전원 `git pull origin develop`
+2. Draft PR 생성 (base: `develop`, Stack PR은 선행 브랜치 · PR 템플릿 작성 · Stack이면 `🧱 stack` 라벨)
+3. Draft 상태에서 아래를 확인한 뒤 `Ready for review`로 전환하고, 팀 채널에 리뷰를 요청합니다 💬 (전환하면 Discord 리뷰 요청 알림이 갑니다, 4.4)
+    - `develop`과 충돌 없음 (충돌이 있으면 CI·알림 워크플로가 실행되지 않습니다)
+    - `ci-result` 성공
+    - 리뷰어 지정
+4. 리뷰 반영 후 `Merge commit`으로 머지
+5. 병합된 브랜치 삭제
+6. Jira 이슈 상태 변경 (`완료`, QA가 필요하면 `QA 대기`)
+7. 팀원 전원 `git pull origin develop`
 
 ### 4.4 병합 정책
 
@@ -323,8 +327,11 @@ Stack 후속 → 선행 브랜치 ✅ (선행 PR 머지 후 develop으로 변경
     - `ci-result` 체크 통과
     - 승인 2명 이상
     - `.github/CODEOWNERS`에 등록된 경로를 바꿨다면 그 경로 소유자의 승인
-- PR 생성·Ready 전환·머지와 CI 결과는 Discord로 알림이 갑니다 (`.github/workflows/discord-notification.yml`). PR 본문에 CI 결과를 따로 적지 않습니다.
+- PR 생성·Ready 전환·머지와 CI 실패는 Discord로 알림이 갑니다 (`.github/workflows/discord-notification.yml`). PR 본문에 CI 결과를 따로 적지 않습니다.
     - base가 `develop`·`main`이 아닌 Stack PR은 CI·알림 대상이 아닙니다.
+    - Draft PR은 만들 때 알림이 가지 않고, Ready로 전환할 때 리뷰 요청 알림이 한 번 갑니다. 이후 push 때는 다시 가지 않습니다.
+    - PR에 충돌이 있으면 GitHub가 CI·알림 워크플로를 실행하지 않습니다. 충돌을 해결하고 push하면 CI는 다시 돌지만 알림은 가지 않습니다.
+    - 이미 Ready인데 알림이 가지 않았다면 Draft로 되돌렸다가 다시 Ready로 전환합니다.
 
 ### 4.5 PR 전 체크리스트
 
