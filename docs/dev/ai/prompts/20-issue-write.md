@@ -38,6 +38,8 @@ Write a Jira issue body from the settled scope, and register it, or update an ex
     - For the reporter, look up the project lead (the PM) with `jira_get_project_info` and confirm the account with the user.
     - If the body has checkboxes (`- [ ]`), convert the body to ADF and send it with `format: "adf"`. With `format: "markdown"`, checkboxes stay as `[ ]` text.
     - After registering, read the issue again with the fields named, and check that the field values and the number of checklist items match the draft.
+    - The read result does not show the due date or sprint. Check them with JQL (`jira-guide.md` > `9. AI로 작성·등록할 때` > `Jira MCP 주의사항`).
+    - An update cannot change the type, reporter, due date, or sprint. If one of them differs from the draft, ask the user to change it in the Jira screen.
 6. After registration, give the issue key and link.
 
 ## Output format
