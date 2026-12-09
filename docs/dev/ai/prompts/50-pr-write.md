@@ -62,7 +62,9 @@ Save the body to the file, and show only the summary above in the chat.
 ## Human gate
 
 - Review the draft file, fill the empty values, and approve registration.
-- Assign reviewers, check CI, and switch to Ready for review.
+- Keep the PR as a Draft until there is no conflict with the base, `ci-result` has passed, and reviewers are assigned. Then switch to Ready for review (`CONTRIBUTING.md` > `4.3 PR 절차`).
+    - While the PR has a conflict, GitHub runs no workflow on it — neither CI nor the review notification.
+    - The review notification goes out only when the PR switches to Ready, not on later pushes. If a Ready PR missed it, switch it back to Draft and then to Ready again.
     - CI runs only for PRs whose base is `develop` or `main` (`docs/ops/deploy.md` > `1. CI — 빌드·테스트 (사용 중)`). A Stack PR gets `ci-result` after its base changes to `develop` and a new commit is pushed.
 
 ## Tool differences
