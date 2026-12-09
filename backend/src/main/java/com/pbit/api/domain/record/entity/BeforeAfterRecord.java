@@ -6,6 +6,7 @@ import java.util.UUID;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
+import com.pbit.api.domain.event.entity.EventType;
 import com.pbit.api.domain.event.entity.PromptEvent;
 import com.pbit.api.domain.session.entity.CoachingMode;
 import com.pbit.api.domain.session.entity.CoachingSession;
@@ -139,9 +140,17 @@ public class BeforeAfterRecord {
 		this.createdAt = now;
 	}
 
-	// 진단 After 조립 결과. 조립이 실패했으면 afterEvent는 null이고 afterPromptText에 Before가 그대로 온다
+	// 진단 After 조립 결과. 조립이 실패했으면 afterEvent는 null이고 afterPromptText에 Before가 그대로 온다.
+	// Before는 같은 세션의 첫 입력(INITIAL)이고, 조립 성공이면 After 이벤트가 있고 실패면 없다 (erd.md 4.8, system-design.md 5.1).
+	// 맞지 않는 값이 오면 서버 코드의 잘못이다
 	public static BeforeAfterRecord assembled(CoachingSession session, PromptEvent beforeEvent, PromptEvent afterEvent,
 			String afterPromptText, AfterAuthoredBy afterAuthoredBy, AttributeSelection selection, Instant now) {
+		boolean failed = afterAuthoredBy == AfterAuthoredBy.ASSEMBLY_FAILED;
+		if (afterAuthoredBy == AfterAuthoredBy.USER_REWRITTEN || failed != (afterEvent == null)
+				|| beforeEvent.getEventType() != EventType.INITIAL
+				|| !beforeEvent.getSessionId().equals(session.getId())) {
+			throw new BusinessException(ErrorCode.INTERNAL_ERROR);
+		}
 		return new BeforeAfterRecord(session, beforeEvent, afterEvent, afterPromptText, afterAuthoredBy, selection, now);
 	}
 

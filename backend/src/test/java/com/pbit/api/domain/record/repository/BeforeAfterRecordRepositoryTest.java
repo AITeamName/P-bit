@@ -162,6 +162,39 @@ class BeforeAfterRecordRepositoryTest {
 			.isInstanceOf(DataIntegrityViolationException.class);
 	}
 
+	@Test
+	void 조립_성공인데_After_이벤트가_없으면_저장하지_않는다() {
+		assertInternalError(() -> assemble(beforeEvent, null, AfterAuthoredBy.SYSTEM_ASSEMBLED));
+	}
+
+	@Test
+	void 조립_실패인데_After_이벤트가_있으면_저장하지_않는다() {
+		assertInternalError(() -> assemble(beforeEvent, afterEvent, AfterAuthoredBy.ASSEMBLY_FAILED));
+	}
+
+	@Test
+	void 사용자_재작성은_진단_조립_결과로_저장하지_않는다() {
+		assertInternalError(() -> assemble(beforeEvent, afterEvent, AfterAuthoredBy.USER_REWRITTEN));
+	}
+
+	@Test
+	void Before가_첫_입력이_아니면_저장하지_않는다() {
+		assertInternalError(() -> assemble(afterEvent, afterEvent, AfterAuthoredBy.SYSTEM_ASSEMBLED));
+	}
+
+	@Test
+	void Before가_다른_세션의_이벤트면_저장하지_않는다() {
+		CoachingSession other = coachingSessionRepository.saveAndFlush(CoachingSession.startOnboarding(session.getUserId(),
+			Domain.MARKETING, "fixed_marketing_001", TestJwtConfig.NOW));
+
+		assertInternalError(() -> BeforeAfterRecord.assembled(other, beforeEvent, null, BEFORE,
+			AfterAuthoredBy.ASSEMBLY_FAILED, SELECTION, TestJwtConfig.NOW));
+	}
+
+	private BeforeAfterRecord assemble(PromptEvent before, PromptEvent after, AfterAuthoredBy authoredBy) {
+		return BeforeAfterRecord.assembled(session, before, after, AFTER, authoredBy, SELECTION, TestJwtConfig.NOW);
+	}
+
 	private BeforeAfterRecord save(PromptEvent after, String afterText, AfterAuthoredBy authoredBy) {
 		return beforeAfterRecordRepository.saveAndFlush(BeforeAfterRecord.assembled(session, beforeEvent, after, afterText,
 			authoredBy, SELECTION, TestJwtConfig.NOW));
@@ -172,6 +205,13 @@ class BeforeAfterRecordRepositoryTest {
 			true, null, false, promptText.length(), "v1.0", "judge-model");
 		return promptEventRepository.saveAndFlush(PromptEvent.record(session, eventType, turn, promptText, 0, judgement,
 			null, TestJwtConfig.NOW));
+	}
+
+	private static void assertInternalError(ThrowingCallable callable) {
+		assertThatThrownBy(callable)
+			.isInstanceOf(BusinessException.class)
+			.extracting(e -> ((BusinessException) e).getErrorCode())
+			.isEqualTo(ErrorCode.INTERNAL_ERROR);
 	}
 
 	private static void assertSessionStateInvalid(ThrowingCallable callable) {
