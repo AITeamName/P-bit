@@ -33,7 +33,8 @@ Write a PR body from the actual changes and the checks actually run only, and re
     - `gh pr create --draft --base <base> --title "<title>" --body-file .claude/drafts/KAN-<number>-pr.md`
     - For a Stack PR (base is not `develop`), always add `--label "🧱 stack"`. Other labels are optional; ask the user whether to add them.
 10. After registration, give the PR number and link.
-11. To update a registered PR body (for example, after feedback commits), add each change to the implementation section as `**피드백:** …` (`CONTRIBUTING.md` > `4.6 PR 본문 작성`). Save it to the same draft file and show the changed parts. After chat approval, run `gh pr edit <number> --body-file .claude/drafts/KAN-<number>-pr.md`.
+11. To update a registered PR body after commits that apply review comments (`60-feedback`), add each change to the implementation section as `**피드백:** …` (`CONTRIBUTING.md` > `4.6 PR 본문 작성`).
+    - Fixes from the self-review (`40-review` A) are ordinary changes. Do not add `**피드백:**`; update the matching implementation item, or add a new item. Save it to the same draft file and show the changed parts. After chat approval, run `gh pr edit <number> --body-file .claude/drafts/KAN-<number>-pr.md`.
 
 ## Output format
 
