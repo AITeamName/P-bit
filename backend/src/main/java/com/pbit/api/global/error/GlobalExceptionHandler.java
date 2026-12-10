@@ -2,6 +2,7 @@ package com.pbit.api.global.error;
 
 import java.util.List;
 
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
@@ -23,7 +24,11 @@ public class GlobalExceptionHandler {
 
 	@ExceptionHandler(BusinessException.class)
 	public ResponseEntity<ErrorResponse> handleBusiness(BusinessException e) {
-		return toResponse(e.getErrorCode(), List.of());
+		ResponseEntity.BodyBuilder builder = ResponseEntity.status(e.getErrorCode().getStatus());
+		if (e.getRetryAfter() != null) {
+			builder.header(HttpHeaders.RETRY_AFTER, e.getRetryAfter());
+		}
+		return builder.body(ErrorResponse.of(e.getErrorCode(), e.getUserMessage(), e.getFallback()));
 	}
 
 	// @RequestBody @Valid 검증 실패
