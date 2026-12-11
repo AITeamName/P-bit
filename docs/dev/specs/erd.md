@@ -169,13 +169,13 @@ erDiagram
 | 3 | `user_term_agreements` | term | 약관 동의 이력 | WEB-JOIN-01 | ✅ |
 | 4 | `refresh_tokens` | auth | 기기별 리프레시 토큰 | 로그인 유지 | ✅ `RefreshToken` |
 | 5 | `extension_auth_codes` | auth | 익스텐션 로그인 1회용 코드 | AUTH-01/02 | |
-| 6 | `coaching_sessions` | session | 코칭 흐름 1회 단위 | 온보딩, 진단·점검·연습 | |
-| 7 | `prompt_events` | event | 단일 이벤트 로그 (AI 판정 1회 = 1행) | 전 모드 | |
-| 8 | `before_after_records` | record | B/A 쌍 + 답변 + 선호·이유 + 결과 스냅샷 | B/A, 대시보드 기록 | |
-| 9 | `level_histories` | user | 진단 확정 레벨 이력 | 대시보드 레벨, 연습 레벨 카드 | |
-| 10 | `coached_elements` | event | 코칭받은 요소 (전이율 계산) | 대시보드 | |
+| 6 | `coaching_sessions` | session | 코칭 흐름 1회 단위 | 온보딩, 진단·점검·연습 | ✅ `CoachingSession` |
+| 7 | `prompt_events` | event | 단일 이벤트 로그 (AI 판정 1회 = 1행) | 전 모드 | ✅ `PromptEvent` |
+| 8 | `before_after_records` | record | B/A 쌍 + 답변 + 선호·이유 + 결과 스냅샷 | B/A, 대시보드 기록 | ✅ `BeforeAfterRecord` |
+| 9 | `level_histories` | user | 진단 확정 레벨 이력 | 대시보드 레벨, 연습 레벨 카드 | ✅ `LevelHistory` |
+| 10 | `coached_elements` | event | 코칭받은 요소 (전이율 계산) | 대시보드 | ✅ `CoachedElement` |
 
-엔티티 열은 2026-11-23 기준 매핑된 테이블. 나머지는 해당 기능 구현 시 매핑한다.
+엔티티 열은 2026-12-08 기준 매핑된 테이블. 나머지는 해당 기능 구현 시 매핑한다.
 
 ## 4. 테이블 명세
 
@@ -417,3 +417,4 @@ erDiagram
 | 날짜 | 내용 | 작성 |
 | --- | --- | --- |
 | 2026-11-23 | 노션 DB ERD 명세를 저장소로 이전. DDL은 `V1__init.sql` 링크로 대체 (KAN-81) | 백엔드(BE) |
+| 2026-12-08 | 세션 계열 5개 테이블 엔티티 매핑 반영 (KAN-89) | 백엔드(BE) |
