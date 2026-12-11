@@ -33,7 +33,8 @@ Write a PR body from the actual changes and the checks actually run only, and re
     - `gh pr create --draft --base <base> --title "<title>" --body-file .claude/drafts/KAN-<number>-pr.md`
     - For a Stack PR (base is not `develop`), always add `--label "🧱 stack"`. Other labels are optional; ask the user whether to add them.
 10. After registration, give the PR number and link.
-11. To update a registered PR body (for example, after feedback commits), add each change to the implementation section as `**피드백:** …` (`CONTRIBUTING.md` > `4.6 PR 본문 작성`). Save it to the same draft file and show the changed parts. After chat approval, run `gh pr edit <number> --body-file .claude/drafts/KAN-<number>-pr.md`.
+11. To update a registered PR body after commits that apply review comments (`60-feedback`), add each change to the implementation section as `**피드백:** …` (`CONTRIBUTING.md` > `4.6 PR 본문 작성`).
+    - Fixes from the self-review (`40-review` A) are ordinary changes. Do not add `**피드백:**`; update the matching implementation item, or add a new item. Save it to the same draft file and show the changed parts. After chat approval, run `gh pr edit <number> --body-file .claude/drafts/KAN-<number>-pr.md`.
 
 ## Output format
 
@@ -62,7 +63,8 @@ Save the body to the file, and show only the summary above in the chat.
 ## Human gate
 
 - Review the draft file, fill the empty values, and approve registration.
-- Assign reviewers, check CI, and switch to Ready for review.
+- Keep the PR as a Draft until there is no conflict with the base, `ci-result` has passed, and reviewers are assigned. Then switch to Ready for review (`CONTRIBUTING.md` > `4.3 PR 절차`).
+    - For why, and what to do when a Ready PR missed the review notification, see `CONTRIBUTING.md` > `4.4 병합 정책`.
     - CI runs only for PRs whose base is `develop` or `main` (`docs/ops/deploy.md` > `1. CI — 빌드·테스트 (사용 중)`). A Stack PR gets `ci-result` after its base changes to `develop` and a new commit is pushed.
 
 ## Tool differences

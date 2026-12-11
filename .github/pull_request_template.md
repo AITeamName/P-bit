@@ -7,8 +7,8 @@ PR 제목 형식: [KAN-번호] type(scope): 작업 내용 요약
 Merge commit으로 머지하면 이 제목이 develop 머지 커밋 메시지가 된다.
 
 변환 규칙:
-- Jira 파트 태그([BE] / [LLM] / [FE] / [EXT] / [DE] / [INFRA] / [DOC])는 제거하고 scope로 대체한다.
-  [DOC]는 바꾸는 문서 위치의 scope를 쓴다 (CONTRIBUTING.md 1.3 Scope 정의). [MTG] 이슈는 PR을 만들지 않는다.
+- Jira 파트 태그([BE] / [FE] / [LLM] / [DE] / [INFRA])는 제거하고 scope로 대체한다.
+  scope는 바꾸는 폴더·문서 위치로 정한다 (CONTRIBUTING.md 1.3 Scope 정의). 회의 이슈는 PR을 만들지 않는다.
 - [KAN-번호]와 type(scope):를 앞에 붙인다.
 - 설명 문구는 Jira 제목에서 그대로 가져와도 된다.
 
