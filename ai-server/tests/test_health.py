@@ -2,12 +2,8 @@
 
 from fastapi.testclient import TestClient
 
-from src.main import app
 
-client = TestClient(app)
-
-
-def test_health_returns_ok_without_internal_token() -> None:
+def test_health_returns_ok_without_internal_token(client: TestClient) -> None:
     # X-Internal-Token 등 헤더 없이 호출한다
     response = client.get("/health")
 
