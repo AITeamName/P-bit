@@ -20,7 +20,10 @@ import java.time.Duration;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.slf4j.MDC;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
@@ -44,6 +47,7 @@ import com.pbit.api.infra.ai.dto.response.AnalyzeResponse;
 import com.pbit.api.infra.ai.dto.response.FallbackResponse;
 
 // FastAPI를 MockRestServiceServer로 대신한다. DB·네트워크 없이 실행된다 (interfaces.md 4·5·6장)
+@ExtendWith(OutputCaptureExtension.class)
 class AiClientTest {
 
 	private static final String BASE_URL = "http://ai.test";
@@ -298,6 +302,21 @@ class AiClientTest {
 				.isInstanceOfSatisfying(BusinessException.class,
 						e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.INTERNAL_ERROR));
 		server.verify();
+	}
+
+	@Test
+	void 계약과_다른_응답의_값은_로그에_남기지_않는다(CapturedOutput output) {
+		String leaked = "LEAK-CHECK 이번 분기 마케팅 보고서 써줘";
+		server.expect(once(), requestTo(BASE_URL + "/v1/analyze"))
+				.andRespond(withSuccess(ANALYZE_OK.replace("\"prompt_char_len\":6", "\"prompt_char_len\":\"" + leaked + "\""),
+						MediaType.APPLICATION_JSON));
+
+		assertThatThrownBy(() -> aiClient.analyze(analyzeRequest(), KEY))
+				.isInstanceOfSatisfying(BusinessException.class,
+						e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.INTERNAL_ERROR));
+		assertThat(output).contains("AI response does not match the contract")
+				.contains("prompt_char_len")
+				.doesNotContain("LEAK-CHECK");
 	}
 
 	@Test

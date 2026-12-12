@@ -129,7 +129,9 @@ public class AiClient {
 		}
 		if (result.invalidBody() != null) {
 			// 계약과 다른 응답 (모르는 열거형 값, 깨진 JSON 등). 서버 쪽 문제로 본다 (KAN-90 결정)
-			log.error("AI response does not match the contract: path={}", path, result.invalidBody());
+			// 예외 메시지에는 응답 값(프롬프트 조각일 수 있음)이 그대로 들어가므로 남기지 않는다. 예외 종류와 필드 위치만 남긴다
+			log.error("AI response does not match the contract: path={}, reason={}, field={}",
+					path, result.reason(), result.invalidField());
 			return new BusinessException(ErrorCode.INTERNAL_ERROR);
 		}
 
@@ -242,13 +244,30 @@ public class AiClient {
 
 		String reason() {
 			if (ioFailure != null) {
-				Throwable root = ioFailure;
-				while (root.getCause() != null) {
-					root = root.getCause();
-				}
-				return root.getClass().getSimpleName();
+				return rootCause(ioFailure).getClass().getSimpleName();
+			}
+			if (invalidBody != null) {
+				return rootCause(invalidBody).getClass().getSimpleName();
 			}
 			return "status " + status;
+		}
+
+		// 계약과 다른 필드의 위치 (예: AnalyzeResponse["metrics"]->Metrics["prompt_char_len"]). 값은 담지 않는다
+		String invalidField() {
+			for (Throwable cause = invalidBody; cause != null; cause = cause.getCause()) {
+				if (cause instanceof JacksonException jacksonException) {
+					return jacksonException.getPathReference();
+				}
+			}
+			return null;
+		}
+
+		private static Throwable rootCause(Throwable throwable) {
+			Throwable root = throwable;
+			while (root.getCause() != null) {
+				root = root.getCause();
+			}
+			return root;
 		}
 
 	}
