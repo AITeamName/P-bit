@@ -1,13 +1,9 @@
-"""P-bit 채점 서버 진입점.
+"""P-bit 채점 서버 실행 진입점.
 
 실행: 저장소 루트에서 `uv run --directory ai-server uvicorn src.main:app --reload --port 8001`
-라우터는 `src/routers/`에 두고 여기서 등록한다.
+앱 생성(라우터 등록 등)은 `src/app.py`의 `create_app`에서 한다.
 """
 
-from fastapi import FastAPI
+from src.app import create_app
 
-from src.routers import health
-
-app = FastAPI(title="P-bit AI Server", version="0.1.0")
-
-app.include_router(health.router)
+app = create_app()

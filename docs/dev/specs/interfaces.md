@@ -1,7 +1,7 @@
 # 인터페이스 계약 — Spring Boot ↔ FastAPI
 
-> 담당: 백엔드 · LLM 파트 공동 — 양쪽 승인 후 확정 · 상태: 초안 · 작성일: 2026-11-14 · 최종 수정: 2026-12-02
-> 관련 이슈: KAN-66 · KAN-43 · KAN-85
+> 담당: 백엔드 · LLM 파트 공동 — 양쪽 승인 후 확정 · 상태: 초안 · 작성일: 2026-11-14 · 최종 수정: 2026-12-13
+> 관련 이슈: KAN-66 · KAN-43 · KAN-85 · KAN-86
 > 기준 문서: LLM 파트 기술 명세서 v1.0 · 백엔드 기술 기획서 v1.0
 
 ---
@@ -150,7 +150,6 @@ sequenceDiagram
 
 ```json
 {
-  "request_id": "7c1e...",
   "mode": "diagnose",
   "channel": "sidebar",
   "domain": "marketing",
@@ -168,7 +167,6 @@ sequenceDiagram
 
 | 필드 | 타입 | 필수 | 비고 |
 | --- | --- | --- | --- |
-| `request_id` | string | — | ⚠️ 9장 논의 사항 1: 본문에서 제거하고 `X-Request-Id` 헤더만 쓰는 안 검토 중 |
 | `mode` | `diagnose` · `retrospect` · `review` | ✅ | 레벨 변경 가능 여부가 여기서 갈린다 |
 | `channel` | `sidebar` · `web` | ✅ | **로깅 전용.** 판정 로직에 쓰지 않는다 |
 | `domain` | `marketing` · `study` · `coding` · `creative` · `etc` | ✅ | 과제 선택과 보조 로깅용. `etc` 처리는 10장 |
@@ -268,7 +266,6 @@ sequenceDiagram
 
 ```json
 {
-  "request_id": "9ab2...",
   "mode": "diagnose",
   "domain": "marketing",
   "before_prompt_text": "이번 분기 캠페인 성과 보고서를 작성해줘",
@@ -724,7 +721,7 @@ FastAPI ── 60초 안에 같은 키면 같은 응답 반환 (3.11)
 
 | # | 내용 | 확인할 파트 | 상태 |
 | --- | --- | --- | --- |
-| 1 | 요청 본문의 `request_id`를 빼고 `X-Request-Id` 헤더만 쓰기 (응답 `meta.request_id`는 유지) | LLM | 확인 필요 |
+| 1 | 요청 본문의 `request_id`를 빼고 `X-Request-Id` 헤더만 쓰기 (응답 `meta.request_id`는 유지) | LLM | **확정** — 요청 본문에 두지 않는다. 요청 추적 기준은 `X-Request-Id` 헤더다 (3.3, 3.4, 3.12, 5.1) |
 | 2 | 측정 레벨 값이 `beginner` · `intermediate` · `advanced` 세 개뿐인지. 맞으면 `LV1` · `LV2` · `LV3`에 대응 | LLM | **확정** — 세 값뿐이다. `LV1` · `LV2` · `LV3`에 대응 (3.3, 7.2) |
 | 3 | 첫 요청이 처리 중일 때 같은 `Idempotency-Key`가 오면 기다렸다 같은 결과를 주는지, 새로 처리하는지 | LLM | 확인 필요 |
 | 4 | 내부 토큰 생성·보관 담당. 변수 이름이 Spring `AI_INTERNAL_TOKEN`, FastAPI `INTERNAL_TOKEN`으로 다르고 값은 같아야 한다 | LLM, 클라우드 | **확정** — 양쪽 모두 `AI_INTERNAL_TOKEN`, 생성·보관 클라우드 (5.1, `env.md` 1·2절) |
@@ -754,3 +751,4 @@ FastAPI ── 60초 안에 같은 키면 같은 응답 반환 (3.11)
 | 2026-11-19 | 4–10장 "LLM 명세 x.x" 참조를 문서 안 절 번호로 변경, 내부 토큰 `AI_INTERNAL_TOKEN` 통일(9장 #4 확정), `fallback` 구성 수정, LLM 제안 A–E를 9장 #7–11로 병합 | LLM |
 | 2026-12-02 | `ambiguity.hits` 위치 정보 객체화·`clarity` 기준 정리(3.3·3.10), 3.12 `POST /v1/ambiguity/check`·3.13 `GET /v1/rubric/version` 작성, 3.7 표 갱신, 9장 #2(측정 레벨 값)·#11(헬스체크 인증) 확정 | LLM |
 | 2026-12-02 | 3.2 `/health` 응답 본문(`{"status": "ok"}`) 정의 | LLM |
+| 2026-12-13 | 3.3·3.4 요청 본문에서 `request_id` 삭제, 9장 #1(요청 추적 기준은 `X-Request-Id` 헤더) 확정 | LLM |
