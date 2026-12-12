@@ -32,3 +32,17 @@ probe_priority: [purpose, audience, format, length, persona]
 levels:
   order: [beginner, intermediate, advanced] # 낮은 레벨부터
   gate_basis: axis1_fulfillment # 되묻기 전 충족률 (model-design.md > 1.5)
+
+# 화면 속성 → 6요소 대응표 (model-design.md > 4.6)
+# picked_set·coached_elements는 6요소 키로만 계산한다. null = 보조 속성 (레벨 계산 밖)
+# 온보딩의 나머지 속성은 목록 확정 후 추가한다 (system-design.md > 7장 미결정 3번)
+attribute_map:
+  length: length # 길이
+  information_volume: length # 정보량 — 분량 판정 질문이 "길이 또는 정보량"
+  format: format # 형식
+  tone: null # 말투
+  reliability: null # 신뢰성
+  creativity: null # 창의성
+
+# span_labels.labels에 6요소 키 외에 허용하는 보조 라벨 (model-design.md > 4.6, 5.5)
+aux_labels: [priority, tone, reliability, creativity]
