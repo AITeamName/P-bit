@@ -6,12 +6,15 @@
 """
 
 import pytest
-from fastapi import APIRouter, FastAPI
+from fastapi import APIRouter, FastAPI, Request
 from fastapi.testclient import TestClient
 
 from src.app import create_app
 from src.config import Settings, load_settings
+from src.errors import ApiError
 from src.middleware import current_request_id
+from src.schemas.common import Meta, build_meta
+from src.schemas.error import ErrorCode
 
 # 실제와 다른 값을 써서, 응답의 값이 코드가 아니라 설정에서 왔음을 확인한다
 TEST_INTERNAL_TOKEN = "test-internal-token"
@@ -23,6 +26,18 @@ test_router = APIRouter(prefix="/v1/_test")
 @test_router.get("/request-id")
 async def echo_request_id() -> dict[str, str]:
     return {"request_id": current_request_id()}
+
+
+@test_router.get("/raise/{code}")
+async def raise_error(
+    code: ErrorCode, message: str | None = None, retry_after: int | None = None
+) -> None:
+    raise ApiError(code, message=message, retry_after=retry_after)
+
+
+@test_router.get("/meta")
+async def echo_meta(request: Request) -> Meta:
+    return build_meta(request)
 
 
 @pytest.fixture
