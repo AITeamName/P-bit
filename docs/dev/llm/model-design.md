@@ -1,6 +1,6 @@
 # 모델 설계 — 레벨·지표·루브릭·채점 로직
 
-> 담당: LLM · 최종 수정: 2026-11-21 · `rubric_version: v1.0`
+> 담당: LLM · 최종 수정: 2026-12-12 · `rubric_version: v1.0`
 > 출처: AI 파트 모델 설계서 v1.0 · AI 파트 시스템 설계서 v1.0 3·4.3–4.5·4.7·5장
 > 기준 자료: 와이어프레임(온보딩 / 진단 / 연습 / 점검 / 로그인), 브랜딩 가이드(MVP)
 
@@ -124,6 +124,9 @@ n+1회차 : 첫 프롬프트(되묻기 전)에 '정보량' 조건이 자발적�
 
 - 와이어프레임 표기 `체크리스트 2/6 → 4/6 (다음 레벨 기준 4/6)` 및 `Lv.3 조건을 채우셨어요`와 그대로 맞물린다. 응답의 `level.next_level_threshold`가 이 값이다.
 - **데이터 없이 설정한 가설값이다.** 런칭 전 20~30건 사전 테스트로 초기값을 보정한다 (8장).
+- 루브릭에서는 임계값을 레벨별 **되묻기 전 충족 요소 수의 하한**(0 / 2 / 4)으로 `ko/levels.yaml`에 둔다. 레벨 순서와 게이트 기준(`axis1_fulfillment`)은 `structure.yaml`의 `levels`에 둔다 (4.1).
+    - `element_set_size`가 버전마다 고정이라 요소 수 하한은 위 표의 충족률과 같은 기준이다.
+    - v1.0은 도메인 구분 없이 `default` 하나만 둔다. 도메인별 값은 검증(1.8 조건 1, 8장) 후 새 버전에서 나눈다.
 - 레벨 게이트 입력은 **되묻기 전 충족률뿐이다** (1.3). "되묻기 후" 열은 레벨별 전형적인 모습을 설명하는 값이며 게이트에 쓰지 않는다.
 - `되묻기 전 충족률`과 `되묻기 후 충족률`(`fulfillment_rate_after_probe`)의 **차이는 분석에 쓴다.** "물어보면 잘 답하는 사람인가"를 판단할 수 있다.
 - 되묻기 후 충족률은 **별도 컬럼으로 저장하지 않고 이벤트에서 계산한다.**
@@ -484,7 +487,13 @@ flowchart LR
 
 ## 4. 루브릭
 
-> 이 장의 YAML 블록(요소 정의·few-shot·문구·사전)은 **루브릭 실체값**이다. `ai-server/prompts/rubric/v1.0/`로 이전할 대상이며, 이전 후에는 이 문서에 설계 원칙과 경계 사례만 남긴다. (루브릭 파일 이전은 별도 작업)
+> 이 장의 YAML 블록(요소 정의·few-shot·문구·사전)은 **루브릭 실체값**이다. 실체값의 원본은 `ai-server/prompts/rubric/v1.0/` 파일이다. 파일로 옮긴 블록은 이 문서에서 파일 위치 안내로 바꾸고, 설계 원칙과 경계 사례만 남긴다.
+
+| 실체값 | 위치 |
+| --- | --- |
+| 요소 정의 (4.3) · 화면 속성 대응표 (4.6) · 레벨 구조 (1.5) | `v1.0/structure.yaml` |
+| 레벨 임계값 (1.5) | `v1.0/ko/levels.yaml` |
+| few-shot · 문구 · 모호표현 사전 | 이 문서의 YAML 블록 (파일 이전은 각 작업에서 한다) |
 
 ### 4.1 파일 구조 (영어 확장 대비)
 
@@ -492,20 +501,25 @@ flowchart LR
 
 ```
 ai-server/prompts/rubric/
-  v1.0/                 ← 버전 = 디렉터리. RUBRIC_VERSION 값과 이름이 같다
-    structure.yaml      ← 요소 목록, 판정 질문, 출력 스키마, 속성 대응표(4.6)  (언어 무관)
-    ko/
-      examples.yaml     ← few-shot                              (언어 종속)
-      phrases.yaml      ← 되묻기·잘한 점/아쉬운 점·hover 템플릿   (언어 종속)
-      ambiguity.yaml    ← 모호표현 사전                          (언어 종속)
-  v1.1/                 ← 버전업은 디렉터리를 통째로 새로 만든다
+├─ v1.0/                ← 버전 = 디렉터리. 이름 = RUBRIC_VERSION 값
+│  ├─ structure.yaml    ← 언어 무관: 요소·판정 질문·출력 스키마,
+│  │                      속성 대응표(4.6), 레벨 구조(1.5)
+│  └─ ko/               ← 언어 종속 (영어는 en/을 추가)
+│     ├─ levels.yaml    ← 레벨 임계값 (1.5, 가설값)
+│     ├─ examples.yaml  ← few-shot
+│     ├─ phrases.yaml   ← 되묻기·잘한 점/아쉬운 점·hover 템플릿
+│     └─ ambiguity.yaml ← 모호표현 사전
+└─ v1.1/                ← 버전업은 디렉터리를 통째로 새로 만든다
 ```
 
 - **이미 배포된 버전 디렉터리는 수정하지 않는다** (CONTRIBUTING 7절). 과거 이벤트의 `rubric_version`을 그때의 기준으로 해석할 수 있어야 하기 때문이다.
-- 판정에 영향이 없는 문구(`phrases.yaml`) 수정은 패치 버전(`v1.0.1`)으로 올린다. 성장 그래프 경계선·baseline 재계산(2.4)은 **판정 기준(`structure`·`examples`·`ambiguity`)이나 판정 모델이 바뀐 버전**에서만 한다.
+    - "배포"는 ai-server가 실제 사용자 요청을 처리하는 환경에 올라가, 이벤트에 그 `rubric_version`이 기록되기 시작한 시점이다.
+    - 그 전까지는 같은 버전 디렉터리에 파일을 추가·수정할 수 있다. `develop` 머지만으로는 배포가 아니다.
+- 판정에 영향이 없는 문구(`phrases.yaml`) 수정은 패치 버전(`v1.0.1`)으로 올린다. 성장 그래프 경계선·baseline 재계산(2.4)은 **판정 기준(`structure`·`levels`·`examples`·`ambiguity`)이나 판정 모델이 바뀐 버전**에서만 한다.
 - FastAPI는 부팅 시 `prompts/rubric/{RUBRIC_VERSION}/`을 읽는다. 디렉터리가 없으면 `/ready`가 `503 RUBRIC_NOT_LOADED`를 낸다.
 - 영어 확장 시 버전 디렉터리 안에 `en/`만 추가한다. 지금 한 파일에 섞어 쓰면 나중에 전부 분해해야 한다.
 - 단 **레벨 임계값은 언어 간 재사용 불가.** 한국어는 조사·어미로 조건을 압축할 수 있어 같은 정보량이라도 문장 구조가 다르다. 영어는 별도 모집단으로 취급하고 임계값을 다시 잡는다. 눈금의 단위는 `language × domain`이다.
+    - 그래서 임계값 숫자는 언어 디렉터리의 `levels.yaml`에 두고, 레벨 순서·게이트 기준 같은 구조는 `structure.yaml`의 `levels`에 둔다.
 - YAML은 Docker 이미지에 포함되며, `RUBRIC_VERSION` 환경변수와 일치해야 한다 (`docs/ops/env.md` 2절).
 
 ### 4.2 루브릭 작성 원칙
@@ -521,30 +535,12 @@ ai-server/prompts/rubric/
 
 ### 4.3 요소 정의 (`structure.yaml`)
 
-```yaml
-rubric_version: v1.0
-element_set_size: 6
-elements:
-  - key: purpose      # 목적
-    question: "무엇을 만들어달라는 것인지 적혀 있는가"
-    judge: llm
-  - key: audience     # 대상
-    question: "누가 읽거나 사용할 결과물인지 적혀 있는가"
-    judge: llm
-  - key: length       # 분량
-    question: "길이 또는 정보량의 기준이 적혀 있는가"
-    judge: llm
-  - key: format       # 형식
-    question: "구조·레이아웃·산출 형태가 적혀 있는가"
-    judge: llm
-  - key: persona      # 페르소나
-    question: "AI가 맡을 역할 또는 관점이 적혀 있는가"
-    judge: llm
-  - key: clarity      # 명확성
-    question: "모호 표현이 없는가"
-    judge: code       # 모호표현 검출기가 결정
-probe_priority: [purpose, audience, format, length, persona]
-```
+실체값은 `ai-server/prompts/rubric/v1.0/structure.yaml`의 `rubric_version` · `element_set_size` · `elements`(`key` · `question` · `judge`) · `probe_priority`다.
+
+- 요소 key 순서는 `purpose` → `audience` → `length` → `format` → `persona` → `clarity`다. 요소 목록을 돌려주는 응답은 이 순서를 따른다 (`interfaces.md` 3.13).
+- `clarity`만 `judge: code`다. 모호표현 검출기가 결정한다 (6장). 나머지 5개는 LLM이 판정한다.
+- `probe_priority`(되묻기 순서)에는 `judge: llm` 요소 5개가 빠짐없이 한 번씩 들어간다. 순서만 바꿀 수 있다.
+- 판정 질문은 4.2 1번 원칙("이 요소가 언급되었는가")을 따른다. 요소·질문을 바꾸면 `rubric_version`을 올린다 (4.2 5번).
 
 ### 4.4 요소별 판정 기준과 few-shot
 
@@ -688,7 +684,7 @@ persona:
 
 - 점검 질문(5.7 `probe_questions`)은 키가 곧 요소 키다. `tone`만 보조 속성이다.
 - `erd.md`가 예로 든 `must_include`는 LLM 문서에 정의된 키가 아니다. "꼭 넣을 정보"라는 뜻으로 추가한다면 `information_volume`과 같이 `length`로 대응한다.
-- hover의 `priority`(우선순위, 5.5)도 6요소가 아닌 **보조 라벨**이다. `span_labels.labels`에는 6요소 키와 아래 `aux_labels`만 허용한다.
+- hover의 `priority`(우선순위, 5.5)도 6요소가 아닌 **보조 라벨**이다. `span_labels.labels`에는 6요소 키와 `structure.yaml`의 `aux_labels`(`priority` · `tone` · `reliability` · `creativity`)만 허용한다.
 
 **적용 규칙**
 
@@ -700,17 +696,7 @@ persona:
 | 4 | 보조 속성은 MVP에서 `coached_elements`에 기록하지 않는다. 원값은 `before_after_records.selected_attributes`에 남으므로 Phase 2에서 복원할 수 있다 |
 | 5 | 이 표는 루브릭 자산이다. `structure.yaml`에 두고, 바꾸면 `rubric_version`을 올린다 |
 
-```yaml
-# structure.yaml 추가분
-attribute_map:            # 화면 속성 → 6요소. null = 보조 속성 (레벨 계산 밖)
-  length: length
-  information_volume: length
-  format: format
-  tone: null
-  reliability: null
-  creativity: null
-aux_labels: [priority, tone, reliability, creativity]   # span_labels에 허용하는 보조 라벨
-```
+실체값은 `ai-server/prompts/rubric/v1.0/structure.yaml`의 `attribute_map`(위 표의 속성 키 → 대응 요소, 보조 속성은 `null`)과 `aux_labels`다. 온보딩의 나머지 속성은 목록이 확정되면 표와 파일에 함께 추가한다.
 
 ---
 
@@ -1136,3 +1122,4 @@ S001,marketing,persona,F,T,F,F,F,F,0.80,-,과제문 "마케팅팀 사원" 베껴
 | 2026-11-19 | 모델 설계서 v1.0 + 시스템 설계서 v1.0 3·5장(레벨·지표)을 목적 단위로 통합. 중복(호출 수·가드레일·조립 제약·검증)은 한 곳으로 정리. 확정 사항 반영(모델·타임아웃 환경변수, `rubric_version` 상향 조건) | LLM |
 | 2026-11-19 | ERD 대조 반영: 되묻기 후 충족률은 이벤트에서 계산(1.5), 세분화율 필터에 `INITIAL` 추가·연습 제외 확정(2.2), `degraded` 시 레벨 미산출(1.10), 속성 → 6요소 대응표(4.6), 루브릭 버전 디렉터리 구조(4.1), `review.diagnosis` 문구 가드레일 적용(5.7) | LLM |
 | 2026-11-21 | MVP 계획(`docs/planning/mvp.md`) 결정 반영: 레이더(2.5) MVP 범위 밖 표시, 신고 vs 실측 표시 확정(5.4) | LLM |
+| 2026-12-12 | 루브릭 v1.0 파일 이전 반영: 레벨 임계값 파일 `ko/levels.yaml`과 레벨 구조(1.5·4.1), 판정 기준에 `levels` 추가·버전 동결 기준(4.1), 4장 머리말에 실체값 위치 표, 4.3·4.6 YAML 블록을 파일 위치 안내로 교체 | LLM |
