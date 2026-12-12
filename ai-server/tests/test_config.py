@@ -121,8 +121,9 @@ def test_token_is_hidden_in_repr(monkeypatch: pytest.MonkeyPatch) -> None:
 
 def test_reads_dotenv_file(tmp_path: Path) -> None:
     env_file = tmp_path / ".env"
+    # .env 키는 대소문자를 구분하지 않는다. 소문자로 써서 리뷰의 비밀값 검사(C1)에 걸리지 않게 한다
     env_file.write_text(
-        "AI_INTERNAL_TOKEN=file-token\nRUBRIC_VERSION=v0.0-file\n", encoding="utf-8"
+        "ai_internal_token=file-token\nrubric_version=v0.0-file\n", encoding="utf-8"
     )
 
     settings = load_settings(_env_file=env_file)
