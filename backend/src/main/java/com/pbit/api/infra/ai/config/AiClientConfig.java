@@ -14,19 +14,24 @@ public class AiClientConfig {
 
 	@Bean
 	public RestClient aiRestClient(AiProperties properties) {
+		return aiRestClientBuilder(properties).build();
+	}
+
+	// 빈과 같은 설정의 Builder. 테스트에서 Mock 서버를 붙일 때도 쓴다
+	public static RestClient.Builder aiRestClientBuilder(AiProperties properties) {
 		HttpClient httpClient = HttpClient.newBuilder()
 				.connectTimeout(properties.connectTimeout())
 				.build();
 		JdkClientHttpRequestFactory requestFactory = new JdkClientHttpRequestFactory(httpClient);
 		requestFactory.setReadTimeout(properties.readTimeout());
 
-		RestClient.Builder aiBuilder = RestClient.builder()
+		RestClient.Builder builder = RestClient.builder()
 				.requestFactory(requestFactory)
 				.requestInterceptor(new AiHeaderInterceptor(properties.internalToken()));
 		if (properties.baseUrl() != null && !properties.baseUrl().isBlank()) {
-			aiBuilder.baseUrl(properties.baseUrl());
+			builder.baseUrl(properties.baseUrl());
 		}
-		return aiBuilder.build();
+		return builder;
 	}
 
 }
