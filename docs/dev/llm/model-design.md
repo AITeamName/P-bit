@@ -1,6 +1,6 @@
 # 모델 설계 — 레벨·지표·루브릭·채점 로직
 
-> 담당: LLM · 최종 수정: 2026-11-21 · `rubric_version: v1.0`
+> 담당: LLM · 최종 수정: 2026-12-12 · `rubric_version: v1.0`
 > 출처: AI 파트 모델 설계서 v1.0 · AI 파트 시스템 설계서 v1.0 3·4.3–4.5·4.7·5장
 > 기준 자료: 와이어프레임(온보딩 / 진단 / 연습 / 점검 / 로그인), 브랜딩 가이드(MVP)
 
@@ -487,7 +487,13 @@ flowchart LR
 
 ## 4. 루브릭
 
-> 이 장의 YAML 블록(요소 정의·few-shot·문구·사전)은 **루브릭 실체값**이다. `ai-server/prompts/rubric/v1.0/`로 이전할 대상이며, 이전 후에는 이 문서에 설계 원칙과 경계 사례만 남긴다. (루브릭 파일 이전은 별도 작업)
+> 이 장의 YAML 블록(요소 정의·few-shot·문구·사전)은 **루브릭 실체값**이다. 실체값의 원본은 `ai-server/prompts/rubric/v1.0/` 파일이다. 파일로 옮긴 블록은 이 문서에서 파일 위치 안내로 바꾸고, 설계 원칙과 경계 사례만 남긴다.
+
+| 실체값 | 위치 |
+| --- | --- |
+| 요소 정의 (4.3) · 화면 속성 대응표 (4.6) · 레벨 구조 (1.5) | `v1.0/structure.yaml` |
+| 레벨 임계값 (1.5) | `v1.0/ko/levels.yaml` |
+| few-shot · 문구 · 모호표현 사전 | 이 문서의 YAML 블록 (파일 이전은 각 작업에서 한다) |
 
 ### 4.1 파일 구조 (영어 확장 대비)
 
@@ -529,30 +535,12 @@ ai-server/prompts/rubric/
 
 ### 4.3 요소 정의 (`structure.yaml`)
 
-```yaml
-rubric_version: v1.0
-element_set_size: 6
-elements:
-  - key: purpose      # 목적
-    question: "무엇을 만들어달라는 것인지 적혀 있는가"
-    judge: llm
-  - key: audience     # 대상
-    question: "누가 읽거나 사용할 결과물인지 적혀 있는가"
-    judge: llm
-  - key: length       # 분량
-    question: "길이 또는 정보량의 기준이 적혀 있는가"
-    judge: llm
-  - key: format       # 형식
-    question: "구조·레이아웃·산출 형태가 적혀 있는가"
-    judge: llm
-  - key: persona      # 페르소나
-    question: "AI가 맡을 역할 또는 관점이 적혀 있는가"
-    judge: llm
-  - key: clarity      # 명확성
-    question: "모호 표현이 없는가"
-    judge: code       # 모호표현 검출기가 결정
-probe_priority: [purpose, audience, format, length, persona]
-```
+실체값은 `ai-server/prompts/rubric/v1.0/structure.yaml`의 `rubric_version` · `element_set_size` · `elements`(`key` · `question` · `judge`) · `probe_priority`다.
+
+- 요소 key 순서는 `purpose` → `audience` → `length` → `format` → `persona` → `clarity`다. 요소 목록을 돌려주는 응답은 이 순서를 따른다 (`interfaces.md` 3.13).
+- `clarity`만 `judge: code`다. 모호표현 검출기가 결정한다 (6장). 나머지 5개는 LLM이 판정한다.
+- `probe_priority`(되묻기 순서)에는 `judge: llm` 요소 5개가 빠짐없이 한 번씩 들어간다. 순서만 바꿀 수 있다.
+- 판정 질문은 4.2 1번 원칙("이 요소가 언급되었는가")을 따른다. 요소·질문을 바꾸면 `rubric_version`을 올린다 (4.2 5번).
 
 ### 4.4 요소별 판정 기준과 few-shot
 
@@ -696,7 +684,7 @@ persona:
 
 - 점검 질문(5.7 `probe_questions`)은 키가 곧 요소 키다. `tone`만 보조 속성이다.
 - `erd.md`가 예로 든 `must_include`는 LLM 문서에 정의된 키가 아니다. "꼭 넣을 정보"라는 뜻으로 추가한다면 `information_volume`과 같이 `length`로 대응한다.
-- hover의 `priority`(우선순위, 5.5)도 6요소가 아닌 **보조 라벨**이다. `span_labels.labels`에는 6요소 키와 아래 `aux_labels`만 허용한다.
+- hover의 `priority`(우선순위, 5.5)도 6요소가 아닌 **보조 라벨**이다. `span_labels.labels`에는 6요소 키와 `structure.yaml`의 `aux_labels`(`priority` · `tone` · `reliability` · `creativity`)만 허용한다.
 
 **적용 규칙**
 
@@ -708,17 +696,7 @@ persona:
 | 4 | 보조 속성은 MVP에서 `coached_elements`에 기록하지 않는다. 원값은 `before_after_records.selected_attributes`에 남으므로 Phase 2에서 복원할 수 있다 |
 | 5 | 이 표는 루브릭 자산이다. `structure.yaml`에 두고, 바꾸면 `rubric_version`을 올린다 |
 
-```yaml
-# structure.yaml 추가분
-attribute_map:            # 화면 속성 → 6요소. null = 보조 속성 (레벨 계산 밖)
-  length: length
-  information_volume: length
-  format: format
-  tone: null
-  reliability: null
-  creativity: null
-aux_labels: [priority, tone, reliability, creativity]   # span_labels에 허용하는 보조 라벨
-```
+실체값은 `ai-server/prompts/rubric/v1.0/structure.yaml`의 `attribute_map`(위 표의 속성 키 → 대응 요소, 보조 속성은 `null`)과 `aux_labels`다. 온보딩의 나머지 속성은 목록이 확정되면 표와 파일에 함께 추가한다.
 
 ---
 
@@ -1144,3 +1122,4 @@ S001,marketing,persona,F,T,F,F,F,F,0.80,-,과제문 "마케팅팀 사원" 베껴
 | 2026-11-19 | 모델 설계서 v1.0 + 시스템 설계서 v1.0 3·5장(레벨·지표)을 목적 단위로 통합. 중복(호출 수·가드레일·조립 제약·검증)은 한 곳으로 정리. 확정 사항 반영(모델·타임아웃 환경변수, `rubric_version` 상향 조건) | LLM |
 | 2026-11-19 | ERD 대조 반영: 되묻기 후 충족률은 이벤트에서 계산(1.5), 세분화율 필터에 `INITIAL` 추가·연습 제외 확정(2.2), `degraded` 시 레벨 미산출(1.10), 속성 → 6요소 대응표(4.6), 루브릭 버전 디렉터리 구조(4.1), `review.diagnosis` 문구 가드레일 적용(5.7) | LLM |
 | 2026-11-21 | MVP 계획(`docs/planning/mvp.md`) 결정 반영: 레이더(2.5) MVP 범위 밖 표시, 신고 vs 실측 표시 확정(5.4) | LLM |
+| 2026-12-12 | 루브릭 v1.0 파일 이전 반영: 레벨 임계값 파일 `ko/levels.yaml`과 레벨 구조(1.5·4.1), 판정 기준에 `levels` 추가·버전 동결 기준(4.1), 4장 머리말에 실체값 위치 표, 4.3·4.6 YAML 블록을 파일 위치 안내로 교체 | LLM |
