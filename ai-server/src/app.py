@@ -9,6 +9,7 @@ import logging
 from fastapi import FastAPI
 
 from src.config import Settings, get_settings
+from src.middleware import RequestIdMiddleware
 from src.routers import health
 
 
@@ -21,4 +22,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     # 미들웨어·예외 처리기는 요청의 앱에서 이 설정을 꺼내 쓴다
     app.state.settings = settings
     app.include_router(health.router)
+
+    # 나중에 추가한 미들웨어가 바깥에서 먼저 실행된다. 요청 ID는 가장 바깥에 둔다
+    app.add_middleware(RequestIdMiddleware)
     return app

@@ -2,17 +2,27 @@
 
 테스트는 `src.main`을 import하지 않고 `create_app`으로 앱을 직접 만든다.
 설정은 셸 환경변수·`.env` 대신 아래 테스트 값으로 넣는다.
+공통 계층을 확인하는 테스트 전용 라우트는 여기서만 붙인다 (운영 코드에는 없음).
 """
 
 import pytest
+from fastapi import APIRouter, FastAPI
 from fastapi.testclient import TestClient
 
 from src.app import create_app
 from src.config import Settings, load_settings
+from src.middleware import current_request_id
 
 # 실제와 다른 값을 써서, 응답의 값이 코드가 아니라 설정에서 왔음을 확인한다
 TEST_INTERNAL_TOKEN = "test-internal-token"
 TEST_RUBRIC_VERSION = "v0.0-test"
+
+test_router = APIRouter(prefix="/v1/_test")
+
+
+@test_router.get("/request-id")
+async def echo_request_id() -> dict[str, str]:
+    return {"request_id": current_request_id()}
 
 
 @pytest.fixture
@@ -26,5 +36,12 @@ def settings() -> Settings:
 
 
 @pytest.fixture
-def client(settings: Settings) -> TestClient:
-    return TestClient(create_app(settings))
+def app(settings: Settings) -> FastAPI:
+    app = create_app(settings)
+    app.include_router(test_router)
+    return app
+
+
+@pytest.fixture
+def client(app: FastAPI) -> TestClient:
+    return TestClient(app)
