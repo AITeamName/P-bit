@@ -1,6 +1,6 @@
 # 모델 설계 — 레벨·지표·루브릭·채점 로직
 
-> 담당: LLM · 최종 수정: 2026-11-21 · `rubric_version: v1.0`
+> 담당: LLM · 최종 수정: 2026-12-13 · `rubric_version: v1.0`
 > 출처: AI 파트 모델 설계서 v1.0 · AI 파트 시스템 설계서 v1.0 3·4.3–4.5·4.7·5장
 > 기준 자료: 와이어프레임(온보딩 / 진단 / 연습 / 점검 / 로그인), 브랜딩 가이드(MVP)
 
@@ -868,47 +868,33 @@ LLM 밖에서 처리한다. 지연 0 · 비용 0 · 항상 같은 결과.
 
 ### 6.1 사전 (`ko/ambiguity.yaml`)
 
-```yaml
-version: v1.0
-categories:
+실체값은 `ai-server/prompts/rubric/v1.0/ko/ambiguity.yaml`의 `categories`(`weight` · `terms` · `exception`)다. 카테고리 키는 응답의 `hits[].rule` 값이다 (인터페이스 명세 3.12).
 
-  delegation:                      # 판단을 AI에 떠넘김
-    weight: high
-    terms: ["알아서", "적당히", "알아서 잘", "센스있게", "느낌 가게", "좋게", "대충"]
+| 카테고리 | 의미 | weight |
+| --- | --- | --- |
+| `delegation` | 판단을 AI에 떠넘김 | high |
+| `vague_quantity` | 분량 기준 없음 | high |
+| `hedge` | 요청이 아니라 혼잣말 | mid |
+| `vague_quality` | 기준 없는 품질 요구 | mid |
+| `vague_reference` | 지시 대상 불명 | low |
 
-  vague_quantity:                  # 분량 기준 없음
-    weight: high
-    terms: ["간단하게", "짧게", "길게", "많이", "조금", "적당한 분량", "너무 길지 않게"]
-    exception: ["핵심만 간단하게", "간단하게 3줄로", "1분 안에"]
-    note: "범위를 한정하는 수식이 함께 오면 length 있음으로 처리"
-
-  hedge:                           # 요청이 아니라 혼잣말
-    weight: mid
-    terms: ["애매한 것 같아", "고민이야", "잘 모르겠어", "어떻게 하지", "뭔가 이상해"]
-
-  vague_quality:                   # 기준 없는 품질 요구
-    weight: mid
-    terms: ["좋은", "괜찮은", "멋진", "그럴듯하게", "퀄리티 있게", "프로처럼"]
-
-  vague_reference:                 # 지시 대상 불명
-    weight: low
-    terms: ["이거", "그거", "저번 그거", "아까 그"]
-```
+- `exception`은 `vague_quantity`에만 있다. 범위를 한정하는 수식이 함께 오면(예: "핵심만 간단하게") 모호표현으로 보지 않는다. 적용 방식은 6.3.
+- 사전 파일에는 버전 키를 두지 않는다. 버전은 디렉터리 이름과 `structure.yaml`의 `rubric_version`으로 정한다 (4.1).
+- `terms` · `weight` · `exception`을 바꾸면 판정 기준이 바뀌므로 `rubric_version`을 올린다 (4.1).
+- 검출 예문과 기대 결과는 `ai-server/tests/fixtures/ambiguity_cases.yaml`에 둔다. 예문 추가는 버전업 대상이 아니다.
 
 ### 6.2 패턴 규칙
 
-```python
-PATTERNS = [
-    # 정도 부사 + 형용사 (기준 없는 수식)
-    (r"(좀|약간|조금|많이|꽤|엄청)\s*(길게|짧게|자세히|간단히|간단하게)", "vague_quantity"),
-    # ~것 같아 / ~인 듯 (판단 유보)
-    (r"(것\s*같아|인\s*듯|같은데)[\.\s]*$", "hedge"),
-    # 알아서 + 동사
-    (r"알아서\s*(해|해줘|만들어|써|정리)", "delegation"),
-    # 숫자 없는 '개' 요구
-    (r"(여러|몇)\s*개", "vague_quantity"),
-]
+실체값은 같은 파일의 `patterns`(`regex` · `category`)다. 패턴 검출의 `rule`과 weight는 `category`를 따른다.
 
+| 패턴 | category |
+| --- | --- |
+| 정도 부사 + 형용사, 기준 없는 수식 (예: "좀 자세히") | `vague_quantity` |
+| 줄 끝의 "~것 같아" · "~인 듯", 판단 유보 | `hedge` |
+| 알아서 + 동사 (예: "알아서 정리") | `delegation` |
+| 숫자 없는 '개' 요구 (예: "몇 개") | `vague_quantity` |
+
+```python
 HOMONYM_GUARD = {
     # "쓰다" = use / write 구분. 문맥 단서로 분기하고 LLM에 맡기지 않는다
     "쓰다": {"write": ["글", "문서", "보고서", "메일", "작성"],
@@ -1147,3 +1133,4 @@ S001,marketing,persona,F,T,F,F,F,F,0.80,-,과제문 "마케팅팀 사원" 베껴
 | 2026-11-19 | 모델 설계서 v1.0 + 시스템 설계서 v1.0 3·5장(레벨·지표)을 목적 단위로 통합. 중복(호출 수·가드레일·조립 제약·검증)은 한 곳으로 정리. 확정 사항 반영(모델·타임아웃 환경변수, `rubric_version` 상향 조건) | LLM |
 | 2026-11-19 | ERD 대조 반영: 되묻기 후 충족률은 이벤트에서 계산(1.5), 세분화율 필터에 `INITIAL` 추가·연습 제외 확정(2.2), `degraded` 시 레벨 미산출(1.10), 속성 → 6요소 대응표(4.6), 루브릭 버전 디렉터리 구조(4.1), `review.diagnosis` 문구 가드레일 적용(5.7) | LLM |
 | 2026-11-21 | MVP 계획(`docs/planning/mvp.md`) 결정 반영: 레이더(2.5) MVP 범위 밖 표시, 신고 vs 실측 표시 확정(5.4) | LLM |
+| 2026-12-13 | 모호표현 판정 로직을 인터페이스 명세 3.12 `hits` 규칙에 맞춰 정리(6.3: 부분 문자열 매칭·예외 구간·mid 건수·`re.MULTILINE`), 6.1·6.2 사전·패턴 블록을 `ko/ambiguity.yaml` 위치 안내로 교체, `HOMONYM_GUARD` 사용처 미정 메모(6.2), 6.4 참조 3.12 | LLM |
