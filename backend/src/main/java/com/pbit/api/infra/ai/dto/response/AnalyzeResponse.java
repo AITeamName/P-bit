@@ -11,6 +11,7 @@ import tools.jackson.databind.annotation.JsonNaming;
 // POST /v1/analyze 응답 (interfaces.md 3.3)
 // elements·span_labels는 DB JSONB에 응답 원문 그대로 저장하므로 해석하지 않고 JsonNode로 받는다 (interfaces.md 7.1)
 // degraded면 elements·level·fulfillment_rate·fulfilled_count가 null이다
+// JSON null은 JsonNode 필드에 NullNode로 들어오므로 Java null로 바꾼다 (DB에 JSON null이 아니라 SQL NULL로 저장되게)
 @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
 public record AnalyzeResponse(
 		Meta meta,
@@ -22,6 +23,11 @@ public record AnalyzeResponse(
 		Copy copy,
 		AxisLogging axisLogging
 ) {
+
+	public AnalyzeResponse {
+		elements = AiJson.nullIfJsonNull(elements);
+		spanLabels = AiJson.nullIfJsonNull(spanLabels);
+	}
 
 	public boolean degraded() {
 		return meta != null && meta.degraded();
@@ -68,6 +74,12 @@ public record AnalyzeResponse(
 			JsonNode goodPoints,
 			JsonNode weakPoints
 	) {
+
+		public Copy {
+			goodPoints = AiJson.nullIfJsonNull(goodPoints);
+			weakPoints = AiJson.nullIfJsonNull(weakPoints);
+		}
+
 	}
 
 	// 저장만 한다. 화면에 수치로 노출하지 않는다

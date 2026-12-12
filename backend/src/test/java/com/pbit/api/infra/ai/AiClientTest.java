@@ -16,6 +16,8 @@ import static org.springframework.test.web.client.response.MockRestResponseCreat
 import java.net.ConnectException;
 import java.net.http.HttpTimeoutException;
 import java.time.Duration;
+import java.util.List;
+import java.util.Map;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -43,7 +45,9 @@ import com.pbit.api.infra.ai.dto.AiEnums.MeasuredLevel;
 import com.pbit.api.infra.ai.dto.AiEnums.Mode;
 import com.pbit.api.infra.ai.dto.request.AmbiguityCheckRequest;
 import com.pbit.api.infra.ai.dto.request.AnalyzeRequest;
+import com.pbit.api.infra.ai.dto.request.AssembleAfterRequest;
 import com.pbit.api.infra.ai.dto.response.AnalyzeResponse;
+import com.pbit.api.infra.ai.dto.response.AssembleAfterResponse;
 import com.pbit.api.infra.ai.dto.response.FallbackResponse;
 
 // FastAPI를 MockRestServiceServer로 대신한다. DB·네트워크 없이 실행된다 (interfaces.md 4·5·6장)
@@ -99,16 +103,37 @@ class AiClientTest {
 		server.expect(once(), requestTo(BASE_URL + "/v1/analyze"))
 				.andRespond(withSuccess("""
 						{"meta":{"rubric_version":"v1.0","degraded":true,"warnings":["JUDGE_TIMEOUT"]},
-						 "elements":null,"level":null,
+						 "elements":null,"span_labels":null,"level":null,
 						 "ambiguity":{"hits":[],"matched_rules":[]},
-						 "metrics":{"fulfillment_rate":null,"prompt_char_len":6,"revision_count":0}}
+						 "metrics":{"fulfillment_rate":null,"prompt_char_len":6,"revision_count":0},
+						 "copy":{"probe":null,"good_points":null,"weak_points":null}}
 						""", MediaType.APPLICATION_JSON));
 
 		AnalyzeResponse response = aiClient.analyze(analyzeRequest(), KEY);
 
 		assertThat(response.degraded()).isTrue();
 		assertThat(response.level()).isNull();
+		// JSON null은 JsonNode 필드에 NullNode로 들어오므로 DTO에서 Java null로 맞춘다 (DB에 JSON null이 아니라 SQL NULL로 저장되게)
+		assertThat(response.elements()).isNull();
+		assertThat(response.spanLabels()).isNull();
+		assertThat(response.copy().goodPoints()).isNull();
+		assertThat(response.copy().weakPoints()).isNull();
 		assertThat(response.meta().warnings()).containsExactly("JUDGE_TIMEOUT");
+		server.verify();
+	}
+
+	@Test
+	void After_조립_응답의_element_flags_after가_JSON_null이면_Java_null로_받는다() {
+		server.expect(once(), requestTo(BASE_URL + "/v1/assemble/after"))
+				.andRespond(withSuccess("""
+						{"meta":{"request_id":"req-1","rubric_version":"v1.0","assembly_retry":0,"warnings":[]},
+						 "after_prompt_text":"이번 분기 캠페인 성과 보고서를 작성해줘","after_authored_by":"assembly_failed",
+						 "element_flags_after":null,"constraint_check":null,"answers":null}
+						""", MediaType.APPLICATION_JSON));
+
+		AssembleAfterResponse response = aiClient.assembleAfter(assembleAfterRequest(), KEY);
+
+		assertThat(response.elementFlagsAfter()).isNull();
 		server.verify();
 	}
 
@@ -326,6 +351,18 @@ class AiClientTest {
 		assertThatThrownBy(() -> unconfigured.analyze(analyzeRequest(), KEY))
 				.isInstanceOfSatisfying(BusinessException.class,
 						e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.AI_UNAVAILABLE));
+	}
+
+	private static AssembleAfterRequest assembleAfterRequest() {
+		Map<String, Boolean> flagsBefore = new java.util.LinkedHashMap<>();
+		flagsBefore.put("purpose", true);
+		flagsBefore.put("audience", false);
+		flagsBefore.put("length", false);
+		flagsBefore.put("format", false);
+		flagsBefore.put("persona", false);
+		flagsBefore.put("clarity", true);
+		return new AssembleAfterRequest(Mode.DIAGNOSE, Domain.MARKETING, "이번 분기 캠페인 성과 보고서를 작성해줘",
+				List.of("information_volume"), Map.of("information_volume", "brief_only"), flagsBefore, true);
 	}
 
 	private static AnalyzeRequest analyzeRequest() {

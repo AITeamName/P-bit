@@ -9,7 +9,7 @@ import tools.jackson.databind.PropertyNamingStrategies;
 import tools.jackson.databind.annotation.JsonNaming;
 
 // POST /v1/assemble/after 응답 (interfaces.md 3.4)
-// element_flags_after는 DB JSONB에 원문 그대로 저장하므로 JsonNode로 받는다
+// element_flags_after는 DB JSONB에 원문 그대로 저장하므로 JsonNode로 받는다. JSON null은 Java null로 바꾼다
 // 답변 생성이 실패하면 answers는 null이고 meta.warnings에 ANSWER_GENERATION_FAILED가 들어 있다
 @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
 public record AssembleAfterResponse(
@@ -20,6 +20,10 @@ public record AssembleAfterResponse(
 		ConstraintCheck constraintCheck,
 		Answers answers
 ) {
+
+	public AssembleAfterResponse {
+		elementFlagsAfter = AiJson.nullIfJsonNull(elementFlagsAfter);
+	}
 
 	@JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
 	public record Meta(
