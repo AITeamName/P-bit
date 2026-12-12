@@ -1,0 +1,10 @@
+# 루브릭 v1.0 레벨 임계값 (한국어)
+# 원본 설계: docs/dev/llm/model-design.md > 1.5 게이트 임계값 (초기 가설값)
+# 값 = 그 레벨이 되는 "되묻기 전 충족 요소 수"의 하한. 데이터 없이 정한 가설값이며 8장 검증 후 새 버전에서 보정한다.
+# 키는 structure.yaml의 levels.order와 같다.
+
+thresholds:
+  default: # 도메인 구분 없음. 도메인별 값은 검증 후 새 버전에서 나눈다 (1.8)
+    beginner: 0 # 0~1개
+    intermediate: 2 # 2~3개
+    advanced: 4 # 4개 이상
