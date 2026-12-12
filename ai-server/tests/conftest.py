@@ -8,12 +8,13 @@
 import pytest
 from fastapi import APIRouter, FastAPI, Request
 from fastapi.testclient import TestClient
+from pydantic import BaseModel, Field
 
 from src.app import create_app
 from src.config import Settings, load_settings
 from src.errors import ApiError
 from src.middleware import current_request_id
-from src.schemas.common import Meta, build_meta
+from src.schemas.common import Language, Meta, build_meta
 from src.schemas.error import ErrorCode
 
 # 실제와 다른 값을 써서, 응답의 값이 코드가 아니라 설정에서 왔음을 확인한다
@@ -38,6 +39,22 @@ async def raise_error(
 @test_router.get("/meta")
 async def echo_meta(request: Request) -> Meta:
     return build_meta(request)
+
+
+class EchoRequest(BaseModel):
+    # 필수 필드 · 길이 제한 · 열거형을 하나씩 가진 검증용 요청 모델
+    text: str = Field(min_length=1, max_length=10)
+    language: Language
+
+
+@test_router.post("/echo")
+async def echo(body: EchoRequest) -> EchoRequest:
+    return body
+
+
+@test_router.get("/query")
+async def echo_query(count: int) -> dict[str, int]:
+    return {"count": count}
 
 
 @pytest.fixture

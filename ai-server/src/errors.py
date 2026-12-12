@@ -4,11 +4,13 @@
 - `user_message`는 3.10에 있는 문장만 쓴다. `RUBRIC_NOT_LOADED`는 루브릭 없이 나가므로
   루브릭 파일이 아니라 여기에 둔다.
 - `message`는 개발자용이다. 상황 설명만 덧붙이고 요청 본문 값은 넣지 않는다.
+- FastAPI 기본 검증 에러(422)는 `400 VALIDATION_ERROR`로 바꾼다. 422는 `PROMPT_TOO_SHORT` 몫이다.
 """
 
 from dataclasses import dataclass
 
 from fastapi import FastAPI
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.requests import Request
 
@@ -88,5 +90,20 @@ async def api_error_handler(request: Request, exc: Exception) -> JSONResponse:
     )
 
 
+async def validation_error_handler(request: Request, exc: Exception) -> JSONResponse:
+    assert isinstance(exc, RequestValidationError)
+    # 위치(loc)와 종류(type)만 남긴다. msg·input·ctx에는 받은 값이 섞일 수 있어 버린다
+    problems = ", ".join(
+        f"{'.'.join(str(part) for part in item['loc'])}({item['type']})" for item in exc.errors()
+    )
+    base = ERROR_SPECS[ErrorCode.VALIDATION_ERROR].message.rstrip(".")
+    return error_response(
+        request.app.state.settings.rubric_version,
+        ErrorCode.VALIDATION_ERROR,
+        f"{base}: {problems}",
+    )
+
+
 def register_error_handlers(app: FastAPI) -> None:
     app.add_exception_handler(ApiError, api_error_handler)
+    app.add_exception_handler(RequestValidationError, validation_error_handler)
