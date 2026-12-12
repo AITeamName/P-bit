@@ -25,7 +25,7 @@ def _new_request_id() -> str:
     return str(uuid.uuid4())
 
 
-def _read_header(scope: Scope, name: bytes) -> str:
+def read_header(scope: Scope, name: bytes) -> str:
     # ASGI 헤더 이름은 소문자 바이트, 값은 latin-1 바이트다
     for key, value in scope["headers"]:
         if key == name:
@@ -42,7 +42,7 @@ class RequestIdMiddleware:
             await self.app(scope, receive, send)
             return
 
-        request_id = _read_header(scope, REQUEST_ID_HEADER) or _new_request_id()
+        request_id = read_header(scope, REQUEST_ID_HEADER) or _new_request_id()
         token = _request_id.set(request_id)
         try:
             await self.app(scope, receive, send)

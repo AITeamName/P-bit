@@ -76,4 +76,11 @@ def app(settings: Settings) -> FastAPI:
 
 @pytest.fixture
 def client(app: FastAPI) -> TestClient:
+    # Spring처럼 모든 요청에 내부 토큰을 붙인다
+    return TestClient(app, headers={"X-Internal-Token": TEST_INTERNAL_TOKEN})
+
+
+@pytest.fixture
+def anon_client(app: FastAPI) -> TestClient:
+    # 토큰 없이 부르는 쪽 (헬스체크, 잘못된 호출자)
     return TestClient(app)

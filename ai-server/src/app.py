@@ -8,6 +8,7 @@ import logging
 
 from fastapi import FastAPI
 
+from src.auth import InternalTokenMiddleware
 from src.config import Settings, get_settings
 from src.errors import register_error_handlers
 from src.middleware import RequestIdMiddleware
@@ -25,6 +26,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(health.router)
     register_error_handlers(app)
 
-    # 나중에 추가한 미들웨어가 바깥에서 먼저 실행된다. 요청 ID는 가장 바깥에 둔다
+    # 나중에 추가한 미들웨어가 바깥에서 먼저 실행된다.
+    # 실행 순서: 요청 ID → 내부 토큰 인증 → 라우터 (401에도 요청 ID가 들어간다)
+    app.add_middleware(InternalTokenMiddleware)
     app.add_middleware(RequestIdMiddleware)
     return app
