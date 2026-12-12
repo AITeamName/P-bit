@@ -1,15 +1,24 @@
 """FastAPI 앱 생성.
 
-`create_app`이 라우터를 붙여 FastAPI 앱을 만든다.
+`create_app`이 설정을 받아 라우터를 붙여 FastAPI 앱을 만든다.
 테스트는 이 함수로 앱을 직접 만들고, 실행용 앱 객체는 `src/main.py`에 둔다.
 """
 
+import logging
+
 from fastapi import FastAPI
 
+from src.config import Settings, get_settings
 from src.routers import health
 
 
-def create_app() -> FastAPI:
+def create_app(settings: Settings | None = None) -> FastAPI:
+    # 설정을 넘기지 않으면 실행 환경에서 읽는다. 키가 없으면 여기서 시작에 실패한다
+    settings = settings or get_settings()
+    logging.getLogger().setLevel(settings.log_level)
+
     app = FastAPI(title="P-bit AI Server", version="0.1.0")
+    # 미들웨어·예외 처리기는 요청의 앱에서 이 설정을 꺼내 쓴다
+    app.state.settings = settings
     app.include_router(health.router)
     return app
