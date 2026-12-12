@@ -13,7 +13,7 @@ from fastapi.testclient import TestClient
 from src.app import create_app
 from src.config import Settings, SettingsError, load_settings
 
-KEYS = ("AI_INTERNAL_TOKEN", "RUBRIC_VERSION", "LOG_LEVEL")
+KEYS = ("AI_INTERNAL_TOKEN", "RUBRIC_VERSION", "LOG_LEVEL", "API_DOCS_ENABLED")
 
 
 @pytest.fixture(autouse=True)
@@ -43,6 +43,7 @@ def test_reads_required_keys_and_defaults(monkeypatch: pytest.MonkeyPatch) -> No
     assert settings.ai_internal_token.get_secret_value() == "env-token"
     assert settings.rubric_version == "v0.0-test"
     assert settings.log_level == "INFO"
+    assert settings.api_docs_enabled is False
 
 
 @pytest.mark.parametrize("missing", ["AI_INTERNAL_TOKEN", "RUBRIC_VERSION"])
@@ -78,6 +79,24 @@ def test_unknown_log_level_fails(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("LOG_LEVEL", "VERBOSE")
 
     with pytest.raises(SettingsError, match=r"LOG_LEVEL\("):
+        load_settings(_env_file=None)
+
+
+@pytest.mark.parametrize(("raw", "expected"), [("true", True), ("1", True), ("false", False)])
+def test_api_docs_enabled_parses_bool(
+    monkeypatch: pytest.MonkeyPatch, raw: str, expected: bool
+) -> None:
+    set_required(monkeypatch)
+    monkeypatch.setenv("API_DOCS_ENABLED", raw)
+
+    assert load_settings(_env_file=None).api_docs_enabled is expected
+
+
+def test_unknown_api_docs_enabled_fails(monkeypatch: pytest.MonkeyPatch) -> None:
+    set_required(monkeypatch)
+    monkeypatch.setenv("API_DOCS_ENABLED", "maybe")
+
+    with pytest.raises(SettingsError, match=r"API_DOCS_ENABLED\("):
         load_settings(_env_file=None)
 
 

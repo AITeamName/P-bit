@@ -2,6 +2,7 @@
 
 - 앱을 만들 때 한 번 읽는다. 필수 키가 없거나 값이 잘못되면 시작에 실패한다.
 - 에러 문장에는 키 이름과 오류 종류만 남긴다. 받은 값(토큰 등)은 남기지 않는다.
+- `API_DOCS_ENABLED`(선택, 기본 꺼짐)는 API 문서 경로 스위치다.
 - LLM 관련 키(`LLM_*`)는 LLM 호출을 구현할 때 추가한다.
 """
 
@@ -26,6 +27,9 @@ class Settings(BaseSettings):
     ai_internal_token: SecretStr
     rubric_version: str
     log_level: LogLevel = "INFO"
+    # 로컬에서만 켠다. 켜면 /docs·/redoc·/openapi.json을 토큰 없이 연다
+    # (백엔드가 Swagger를 local 프로필에서만 여는 것과 같은 동작)
+    api_docs_enabled: bool = False
 
     @field_validator("ai_internal_token", "rubric_version", mode="before")
     @classmethod

@@ -20,7 +20,15 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     settings = settings or get_settings()
     logging.getLogger().setLevel(settings.log_level)
 
-    app = FastAPI(title="P-bit AI Server", version="0.1.0")
+    # API 문서 경로는 스위치를 켰을 때만 만든다. 꺼져 있으면 경로 자체가 없다
+    docs = settings.api_docs_enabled
+    app = FastAPI(
+        title="P-bit AI Server",
+        version="0.1.0",
+        docs_url="/docs" if docs else None,
+        redoc_url="/redoc" if docs else None,
+        openapi_url="/openapi.json" if docs else None,
+    )
     # 미들웨어·예외 처리기는 요청의 앱에서 이 설정을 꺼내 쓴다
     app.state.settings = settings
     app.include_router(health.router)
