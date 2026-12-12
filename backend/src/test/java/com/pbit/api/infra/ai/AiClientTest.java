@@ -38,6 +38,7 @@ import com.pbit.api.global.error.ErrorCode;
 import com.pbit.api.global.logging.RequestIdFilter;
 import com.pbit.api.infra.ai.config.AiClientConfig;
 import com.pbit.api.infra.ai.config.AiProperties;
+import com.pbit.api.infra.ai.dto.AiEnums.AfterAuthoredBy;
 import com.pbit.api.infra.ai.dto.AiEnums.Channel;
 import com.pbit.api.infra.ai.dto.AiEnums.Domain;
 import com.pbit.api.infra.ai.dto.AiEnums.Language;
@@ -119,6 +120,63 @@ class AiClientTest {
 		assertThat(response.copy().goodPoints()).isNull();
 		assertThat(response.copy().weakPoints()).isNull();
 		assertThat(response.meta().warnings()).containsExactly("JUDGE_TIMEOUT");
+		server.verify();
+	}
+
+	@Test
+	void After_조립_정상_응답을_DTO로_받고_요청의_element_flags_before는_bool_맵으로_보낸다() {
+		// 요청·응답 예시는 interfaces.md 3.4 그대로다 (request_id는 Spring이 본문에 넣지 않는다)
+		server.expect(once(), requestTo(BASE_URL + "/v1/assemble/after"))
+				.andExpect(method(HttpMethod.POST))
+				.andExpect(header("Idempotency-Key", KEY))
+				.andExpect(content().json("""
+						{"mode":"diagnose","domain":"marketing",
+						 "before_prompt_text":"이번 분기 캠페인 성과 보고서를 작성해줘",
+						 "selected_attributes":["information_volume"],
+						 "drilldown_values":{"information_volume":"brief_only"},
+						 "element_flags_before":{"purpose":true,"audience":false,"length":false,"format":false,"persona":false,"clarity":true},
+						 "generate_answers":true}
+						""", org.springframework.test.json.JsonCompareMode.STRICT))
+				.andRespond(withSuccess(ASSEMBLE_OK, MediaType.APPLICATION_JSON));
+
+		AssembleAfterResponse response = aiClient.assembleAfter(assembleAfterRequest(), KEY);
+
+		assertThat(response.meta().rubricVersion()).isEqualTo("v1.0");
+		assertThat(response.meta().assemblyRetry()).isZero();
+		assertThat(response.afterPromptText()).isEqualTo("이번 분기 캠페인 성과를 핵심만 간단하게 정리한 보고서를 작성해줘.");
+		assertThat(response.afterAuthoredBy()).isEqualTo(AfterAuthoredBy.SYSTEM_ASSEMBLED);
+		assertThat(response.elementFlagsAfter().get("length").get("present").asBoolean()).isTrue();
+		assertThat(response.elementFlagsAfter().get("length").get("spans").get(0).get("evidence").asString())
+				.isEqualTo("핵심만 간단하게");
+		assertThat(response.constraintCheck().passed()).isTrue();
+		assertThat(response.constraintCheck().rule()).isEqualTo("after_set ⊆ (before_set ∪ picked_set)");
+		assertThat(response.answers().before()).startsWith("캠페인 성과 요약");
+		assertThat(response.answers().after()).startsWith("① 매출 12%↑");
+		server.verify();
+	}
+
+	@Test
+	void After_조립과_답변_생성이_실패하면_assembly_failed와_null_answers를_그대로_받는다() {
+		// 조립 실패면 after_prompt_text에 Before가 그대로 담긴다 (interfaces.md 3.4)
+		server.expect(once(), requestTo(BASE_URL + "/v1/assemble/after"))
+				.andRespond(withSuccess("""
+						{"meta":{"request_id":"req-1","rubric_version":"v1.0","assembly_retry":2,
+						         "warnings":["ASSEMBLY_CONSTRAINT_VIOLATION","ANSWER_GENERATION_FAILED"]},
+						 "after_prompt_text":"이번 분기 캠페인 성과 보고서를 작성해줘",
+						 "after_authored_by":"assembly_failed",
+						 "element_flags_after":{"purpose":{"present":true,"spans":[]},"clarity":{"present":true,"spans":[]}},
+						 "constraint_check":{"passed":false,"added_elements":["persona"],"rule":"after_set ⊆ (before_set ∪ picked_set)"},
+						 "answers":null}
+						""", MediaType.APPLICATION_JSON));
+
+		AssembleAfterResponse response = aiClient.assembleAfter(assembleAfterRequest(), KEY);
+
+		assertThat(response.afterAuthoredBy()).isEqualTo(AfterAuthoredBy.ASSEMBLY_FAILED);
+		assertThat(response.afterPromptText()).isEqualTo("이번 분기 캠페인 성과 보고서를 작성해줘");
+		assertThat(response.meta().warnings()).containsExactly("ASSEMBLY_CONSTRAINT_VIOLATION", "ANSWER_GENERATION_FAILED");
+		assertThat(response.constraintCheck().passed()).isFalse();
+		assertThat(response.constraintCheck().addedElements()).containsExactly("persona");
+		assertThat(response.answers()).isNull();
 		server.verify();
 	}
 
@@ -375,6 +433,23 @@ class AiClientTest {
 				{"error":{"code":"%s","message":"dev only","user_message":"%s","retryable":false}}
 				""".formatted(code, userMessage);
 	}
+
+	// interfaces.md 3.4 응답 예시
+	private static final String ASSEMBLE_OK = """
+			{"meta":{"request_id":"9ab2...","rubric_version":"v1.0","assembly_retry":0,"warnings":[]},
+			 "after_prompt_text":"이번 분기 캠페인 성과를 핵심만 간단하게 정리한 보고서를 작성해줘.",
+			 "after_authored_by":"system_assembled",
+			 "element_flags_after":{
+			   "purpose":{"present":true,"spans":[{"start":0,"end":18,"evidence":"이번 분기 캠페인 성과를"}]},
+			   "length":{"present":true,"spans":[{"start":19,"end":29,"evidence":"핵심만 간단하게"}]},
+			   "audience":{"present":false,"spans":[]},
+			   "format":{"present":false,"spans":[]},
+			   "persona":{"present":false,"spans":[]},
+			   "clarity":{"present":true,"spans":[]}},
+			 "constraint_check":{"passed":true,"added_elements":[],"rule":"after_set ⊆ (before_set ∪ picked_set)"},
+			 "answers":{"before":"캠페인 성과 요약: 매출 전년 대비 8% 증가, 신규 고객 유입 확대되었습니다. (세부 지표는 첨부 참고)",
+			            "after":"① 매출 12%↑ ② 신규 고객 320명 확보 ③ 재구매율 8%p↑ — 핵심 수치 3가지만 정리했습니다."}}
+			""";
 
 	private static final String ANALYZE_OK = """
 			{"meta":{"request_id":"req-1","rubric_version":"v1.0","judge_model":"m","element_set_size":6,
