@@ -76,12 +76,12 @@ public class AuthController {
 	@ApiResponse(responseCode = "400", description = "VALIDATION_ERROR 이메일 형식 오류",
 		content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
 	@GetMapping("/check-email")
-	public AvailabilityResponse checkEmail(
+	public ResponseEntity<AvailabilityResponse> checkEmail(
 		@Parameter(description = "확인할 이메일", example = "dohyun@example.com")
 		@RequestParam @NotBlank(message = UserRules.EMAIL_MESSAGE) @Size(max = UserRules.EMAIL_MAX, message = UserRules.EMAIL_MESSAGE)
 		@Pattern(regexp = UserRules.EMAIL_PATTERN, message = UserRules.EMAIL_MESSAGE) String email
 	) {
-		return new AvailabilityResponse(signupService.isEmailAvailable(email));
+		return ResponseEntity.ok(new AvailabilityResponse(signupService.isEmailAvailable(email)));
 	}
 
 	@Operation(summary = "닉네임 중복 확인", description = "회원가입 닉네임 실시간 검사 (WEB-JOIN-02-E, 02B)")
@@ -90,12 +90,12 @@ public class AuthController {
 	@ApiResponse(responseCode = "400", description = "VALIDATION_ERROR 길이 위반·앞뒤 공백",
 		content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
 	@GetMapping("/check-nickname")
-	public AvailabilityResponse checkNickname(
+	public ResponseEntity<AvailabilityResponse> checkNickname(
 		@Parameter(description = "확인할 닉네임 (2~10자)", example = "도현")
 		@RequestParam @Size(min = UserRules.NICKNAME_MIN, max = UserRules.NICKNAME_MAX, message = UserRules.NICKNAME_MESSAGE)
 		@Pattern(regexp = UserRules.NICKNAME_PATTERN, message = UserRules.NICKNAME_MESSAGE) String nickname
 	) {
-		return new AvailabilityResponse(signupService.isNicknameAvailable(nickname));
+		return ResponseEntity.ok(new AvailabilityResponse(signupService.isNicknameAvailable(nickname)));
 	}
 
 	@Operation(summary = "로그인", description = "이메일 로그인 + 토큰 발급 (WEB-AUTH-01)")
