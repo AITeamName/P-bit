@@ -1,0 +1,32 @@
+# 루브릭 v1.0 모호표현 사전 (한국어)
+# 원본 설계: docs/dev/llm/model-design.md > 6.1 사전, 6.3 판정 로직
+# 판정 기준 파일이다. 바꾸면 rubric_version을 올린다 (model-design.md > 4.1).
+# 버전은 디렉터리 이름과 structure.yaml의 rubric_version으로 정한다. 이 파일에는 버전 키를 두지 않는다.
+#
+# 키 = hits[].rule 값 (docs/dev/specs/interfaces.md > 3.12)
+# weight: high 1건 이상 또는 mid 2건 이상이면 clarity = false. weight와 관계없이 모든 검출이 hits에 담긴다 (6.3).
+# terms·exception은 원문에서 부분 문자열로 찾는다 (6.3).
+
+categories:
+  delegation: # 판단을 AI에 떠넘김
+    weight: high
+    terms: ["알아서", "적당히", "알아서 잘", "센스있게", "느낌 가게", "좋게", "대충"]
+
+  vague_quantity: # 분량 기준 없음
+    weight: high
+    terms: ["간단하게", "짧게", "길게", "많이", "조금", "적당한 분량", "너무 길지 않게"]
+    # 범위를 한정하는 수식이 함께 오면 모호표현이 아니다 (length 있음으로 처리).
+    # 예외 구간과 겹치는 검출은 카테고리와 관계없이 버린다 (6.3).
+    exception: ["핵심만 간단하게", "간단하게 3줄로", "1분 안에"]
+
+  hedge: # 요청이 아니라 혼잣말
+    weight: mid
+    terms: ["애매한 것 같아", "고민이야", "잘 모르겠어", "어떻게 하지", "뭔가 이상해"]
+
+  vague_quality: # 기준 없는 품질 요구
+    weight: mid
+    terms: ["좋은", "괜찮은", "멋진", "그럴듯하게", "퀄리티 있게", "프로처럼"]
+
+  vague_reference: # 지시 대상 불명
+    weight: low
+    terms: ["이거", "그거", "저번 그거", "아까 그"]
