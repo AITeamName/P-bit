@@ -31,7 +31,13 @@ public enum ErrorCode {
 	SESSION_STATE_INVALID(HttpStatus.CONFLICT, "진행 순서가 맞지 않아요. 처음부터 다시 시도해주세요.", false),
 
 	// 약관
-	TERM_NOT_FOUND(HttpStatus.NOT_FOUND, "약관을 찾을 수 없어요.", false);
+	TERM_NOT_FOUND(HttpStatus.NOT_FOUND, "약관을 찾을 수 없어요.", false),
+
+	// AI 연동 (interfaces.md 6.2). AI 서버가 user_message를 보내면 그 문구가 우선한다
+	PROMPT_TOO_SHORT(HttpStatus.UNPROCESSABLE_CONTENT, "프롬프트를 조금만 더 적어주세요.", false),
+	AI_RATE_LIMITED(HttpStatus.TOO_MANY_REQUESTS, "잠시 후 다시 시도해주세요.", true),
+	AI_INVALID_RESPONSE(HttpStatus.BAD_GATEWAY, "잠시 후 다시 시도해주세요.", true),
+	AI_UNAVAILABLE(HttpStatus.SERVICE_UNAVAILABLE, "잠시 후 다시 시도해주세요.", true);
 
 	private final HttpStatus status; // HTTP 상태 응답
 	private final String userMessage; // 화면에 표시할 문구

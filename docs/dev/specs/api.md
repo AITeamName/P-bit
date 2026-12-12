@@ -114,7 +114,7 @@
 | `retryable` | 같은 요청을 다시 보내면 성공할 수 있는지 |
 | `requestId` | `X-Request-Id`와 같은 값 |
 | `fieldErrors` | 입력 검증 실패 시 필드별 이유. 없으면 빈 배열 |
-| `fallback` | AI 기능 실패 시 대체 결과 (AI 연동 시 사용, 지금은 항상 `null`) |
+| `fallback` | AI 기능 실패 시 대체 결과. `AI_INVALID_RESPONSE`일 때만 담기고, 그 밖에는 `null` (3.3) |
 
 ### 3.2 에러 코드
 
@@ -138,9 +138,29 @@
 | `EMAIL_DUPLICATED` | 409 | 이미 사용 중인 이메일이에요. | 가입 시 이메일 중복 |
 | `NICKNAME_DUPLICATED` | 409 | 이미 사용 중인 닉네임이에요. | 가입 시 닉네임 중복 |
 | `SESSION_STATE_INVALID` | 409 | 진행 순서가 맞지 않아요. 처음부터 다시 시도해주세요. | 코칭 세션의 단계 순서 위반, 이미 끝난 세션 |
+| `PROMPT_TOO_SHORT` | 422 | 프롬프트를 조금만 더 적어주세요. | 프롬프트가 너무 짧음. 기준은 `interfaces.md` 3.10 |
+| `AI_RATE_LIMITED` | 429 | 잠시 후 다시 시도해주세요. | AI 서버 사용량 한도 초과. `Retry-After` 헤더(초)를 같이 보낸다 |
 | `INTERNAL_ERROR` | 500 | 잠시 후 다시 시도해주세요. | 예상하지 못한 서버 오류 |
+| `AI_INVALID_RESPONSE` | 502 | 잠시 후 다시 시도해주세요. | AI 서버가 판정 결과를 만들지 못함. `fallback`을 같이 보낸다 (3.3) |
+| `AI_UNAVAILABLE` | 503 | 잠시 후 다시 시도해주세요. | AI 서버 연결 실패·응답 지연·점검 중 |
 
-AI 연동 에러 코드(`AI_TIMEOUT` 등)는 AI 연동 API 구현 시 추가한다.
+- `PROMPT_TOO_SHORT`·`AI_*` 코드는 AI 서버가 화면용 문구를 보내면 그 문구를 `userMessage`로 쓴다. 위 표의 문구는 AI 서버가 문구를 보내지 않을 때(연결 실패 등) 쓴다.
+- `AI_*` 코드의 `retryable`은 `true`다. 자동 재시도하지 않고, 사용자가 재시도 버튼으로 다시 보낸다.
+- AI 서버 에러를 이 코드로 바꾸는 기준은 `interfaces.md` 6.2.
+
+### 3.3 fallback
+
+`AI_INVALID_RESPONSE`일 때 AI 서버가 코드로 계산한 값(모호표현·글자 수)을 담는다. 요소 판정이 없으므로 레벨·충족률은 담지 않는다. 구조와 규칙은 `interfaces.md` 3.10·3.12를 따르고, 필드 이름만 camelCase로 바꾼다.
+
+```json
+"fallback": {
+  "ambiguity": {
+    "hits": [{ "text": "간단하게", "start": 18, "end": 22, "rule": "vague_quantity" }],
+    "matchedRules": ["vague_quantity"]
+  },
+  "metrics": { "promptCharLen": 27, "revisionCount": 0 }
+}
+```
 
 ## 4. 변경 규칙
 
@@ -156,3 +176,4 @@ AI 연동 에러 코드(`AI_TIMEOUT` 등)는 AI 연동 API 구현 시 추가한�
 | 2026-11-29 | Google 로그인 흐름과 에러 코드 2개 추가 (KAN-68) | 백엔드(BE) |
 | 2026-12-01 | 에러 코드 `SESSION_STATE_INVALID` 추가 (KAN-89) | 백엔드(BE) |
 | 2026-12-02 | 2.5 `client=web` 설명 추가 (KAN-68 리뷰) | 백엔드(BE) |
+| 2026-12-10 | AI 연동 에러 코드 4개(`PROMPT_TOO_SHORT`, `AI_RATE_LIMITED`, `AI_INVALID_RESPONSE`, `AI_UNAVAILABLE`)와 3.3 `fallback` 추가 (KAN-90) | 백엔드(BE) |

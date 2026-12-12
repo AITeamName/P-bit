@@ -13,6 +13,8 @@ app:
   refresh-cookie:
     # 로컬은 http라 Secure 쿠키가 저장되지 않는다
     secure: false
+  ai:
+    base-url: ${AI_BASE_URL:http://localhost:8001}
 
 springdoc:
   api-docs:

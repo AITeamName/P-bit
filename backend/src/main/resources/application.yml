@@ -39,6 +39,13 @@ app:
     refresh-token-ttl: 14d
   refresh-cookie:
     secure: true
+  ai:
+    # FastAPI 주소·내부 토큰 (docs/ops/env.md 1절). 비어 있으면 AI 호출만 AI_UNAVAILABLE로 실패한다
+    base-url: ${AI_BASE_URL:}
+    internal-token: ${AI_INTERNAL_TOKEN:}
+    # 연결 3s · 응답 35s, 모든 엔드포인트 공통 (interfaces.md 4.1)
+    connect-timeout: 3s
+    read-timeout: ${AI_TIMEOUT:35s}
 
 springdoc:
   api-docs:
