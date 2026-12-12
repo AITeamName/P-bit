@@ -507,6 +507,8 @@ ai-server/prompts/rubric/
 ```
 
 - **이미 배포된 버전 디렉터리는 수정하지 않는다** (CONTRIBUTING 7절). 과거 이벤트의 `rubric_version`을 그때의 기준으로 해석할 수 있어야 하기 때문이다.
+    - "배포"는 ai-server가 실제 사용자 요청을 처리하는 환경에 올라가, 이벤트에 그 `rubric_version`이 기록되기 시작한 시점이다.
+    - 그 전까지는 같은 버전 디렉터리에 파일을 추가·수정할 수 있다. `develop` 머지만으로는 배포가 아니다.
 - 판정에 영향이 없는 문구(`phrases.yaml`) 수정은 패치 버전(`v1.0.1`)으로 올린다. 성장 그래프 경계선·baseline 재계산(2.4)은 **판정 기준(`structure`·`levels`·`examples`·`ambiguity`)이나 판정 모델이 바뀐 버전**에서만 한다.
 - FastAPI는 부팅 시 `prompts/rubric/{RUBRIC_VERSION}/`을 읽는다. 디렉터리가 없으면 `/ready`가 `503 RUBRIC_NOT_LOADED`를 낸다.
 - 영어 확장 시 버전 디렉터리 안에 `en/`만 추가한다. 지금 한 파일에 섞어 쓰면 나중에 전부 분해해야 한다.
