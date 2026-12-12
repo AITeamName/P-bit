@@ -12,7 +12,7 @@ from pathlib import Path
 from typing import Any, Literal, Self
 
 import yaml
-from pydantic import BaseModel, ConfigDict, ValidationError, model_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
 # src/services/rubric.py 기준으로 ai-server/prompts/rubric
 RUBRIC_ROOT = Path(__file__).resolve().parents[2] / "prompts" / "rubric"
@@ -37,7 +37,7 @@ class Element(_RubricModel):
 
 
 class LevelStructure(_RubricModel):
-    order: tuple[str, ...]  # 낮은 레벨부터
+    order: tuple[str, ...] = Field(min_length=1)  # 낮은 레벨부터. 빈 목록은 형식 오류
     gate_basis: str
 
 

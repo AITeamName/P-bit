@@ -154,6 +154,16 @@ def test_invalid_rubric_raises(rubric_root: Path, relative: Path, mutate: Mutati
         load_rubric(VERSION, root=rubric_root)
 
 
+def test_empty_level_order_raises(rubric_root: Path) -> None:
+    # 레벨 순서와 임계값 표가 둘 다 비면 키 비교는 통과한다
+    # → 빈 순서 자체를 형식 오류로 막아야 한다
+    _edit(rubric_root, STRUCTURE_FILE, _set("levels", "order", value=[]))
+    _edit(rubric_root, LEVELS_FILE, _set("thresholds", "default", value={}))
+
+    with pytest.raises(RubricLoadError):
+        load_rubric(VERSION, root=rubric_root)
+
+
 def test_missing_version_dir_raises(tmp_path: Path) -> None:
     with pytest.raises(RubricLoadError):
         load_rubric("v0.0", root=tmp_path)
