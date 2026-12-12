@@ -1,0 +1,168 @@
+# 모호표현 검출 예문 — 입력 문장별 기대 결과
+# 사전: ai-server/prompts/rubric/v1.0/ko/ambiguity.yaml
+# 판정 규칙: docs/dev/llm/model-design.md > 6.3, hits 구조·겹침·정렬: docs/dev/specs/interfaces.md > 3.12
+#
+# - start/end는 코드포인트 기준, end는 포함하지 않는다 (text[start:end] == hits[].text).
+# - matched_rules는 hits에서 계산되므로 적지 않는다 (3.12: hits에 처음 나온 순서, 중복 없음).
+# - 같은 시작·같은 길이일 때 term을 패턴보다 우선하는 규칙은 v1.0 사전으로 만들 수 있는 문장이 없어 여기에 없다.
+#   검출기 단위 테스트에서 별도 사전으로 확인한다.
+# - 기대값은 이 버전 사전 기준이다. 사전을 바꾸면 rubric_version과 함께 이 파일도 고친다.
+
+rubric_version: v1.0
+
+cases:
+  # 카테고리별 term
+  - name: delegation_term
+    text: "적당히 정리해줘"
+    hits:
+      - { text: "적당히", start: 0, end: 3, rule: delegation }
+    clarity: false
+
+  - name: vague_quantity_term
+    text: "보고서를 짧게 요약해줘"
+    hits:
+      - { text: "짧게", start: 5, end: 7, rule: vague_quantity }
+    clarity: false
+
+  - name: hedge_term
+    text: "이 문단이 고민이야"
+    hits:
+      - { text: "고민이야", start: 6, end: 10, rule: hedge }
+    clarity: true
+
+  - name: vague_quality_term
+    text: "멋진 제목을 지어줘"
+    hits:
+      - { text: "멋진", start: 0, end: 2, rule: vague_quality }
+    clarity: true
+
+  - name: vague_reference_term
+    text: "이거 요약해줘"
+    hits:
+      - { text: "이거", start: 0, end: 2, rule: vague_reference }
+    clarity: true
+
+  # 패턴별
+  - name: pattern_degree_adverb
+    note: "정도 부사 + 형용사. '좀'·'자세히'는 term이 아니고 패턴으로만 잡힌다"
+    text: "좀 자세히 설명해줘"
+    hits:
+      - { text: "좀 자세히", start: 0, end: 5, rule: vague_quantity }
+    clarity: false
+
+  - name: pattern_hedge_multiline
+    note: "re.MULTILINE — 중간 줄 끝의 '것 같아'도 잡힌다"
+    text: "회의록 정리\n이 구조가 맞는 것 같아\n표로 만들어줘"
+    hits:
+      - { text: "것 같아", start: 16, end: 20, rule: hedge }
+    clarity: true
+
+  - name: pattern_delegation_verb
+    note: "term '알아서'(0~3)보다 패턴 '알아서 정리'(0~6)가 길어 패턴 하나만 남는다"
+    text: "알아서 정리해줘"
+    hits:
+      - { text: "알아서 정리", start: 0, end: 6, rule: delegation }
+    clarity: false
+
+  - name: pattern_count_without_number
+    text: "아이디어 몇 개 뽑아줘"
+    hits:
+      - { text: "몇 개", start: 5, end: 8, rule: vague_quantity }
+    clarity: false
+
+  # 예외 문구
+  - name: exception_core_only
+    note: "term '간단하게'가 예외 '핵심만 간단하게' 안에 있어 버린다"
+    text: "핵심만 간단하게 정리해줘"
+    hits: []
+    clarity: true
+
+  - name: exception_three_lines
+    text: "간단하게 3줄로 요약해줘"
+    hits: []
+    clarity: true
+
+  - name: exception_one_minute
+    note: "예외 '1분 안에'는 term을 포함하지 않아 구간 밖의 '짧게'는 그대로 잡힌다"
+    text: "1분 안에 짧게 말해줘"
+    hits:
+      - { text: "짧게", start: 6, end: 8, rule: vague_quantity }
+    clarity: false
+
+  # 예외 세부
+  - name: exception_partial_overlap
+    note: "패턴 '좀 간단하게'가 예외 '간단하게 3줄로'와 일부만 겹쳐도 버린다"
+    text: "좀 간단하게 3줄로 써줘"
+    hits: []
+    clarity: true
+
+  - name: exception_union
+    note: "예외 '핵심만 간단하게'와 '간단하게 3줄로'가 겹치면 합친 범위를 제외한다"
+    text: "핵심만 간단하게 3줄로 정리해줘"
+    hits: []
+    clarity: true
+
+  # clarity 경계
+  - name: clarity_high_one
+    text: "대충 써줘"
+    hits:
+      - { text: "대충", start: 0, end: 2, rule: delegation }
+    clarity: false
+
+  - name: clarity_mid_one
+    text: "괜찮은 문장으로 바꿔줘"
+    hits:
+      - { text: "괜찮은", start: 0, end: 3, rule: vague_quality }
+    clarity: true
+
+  - name: clarity_mid_two
+    note: "서로 다른 카테고리의 mid 2건"
+    text: "좋은 제목이 고민이야"
+    hits:
+      - { text: "좋은", start: 0, end: 2, rule: vague_quality }
+      - { text: "고민이야", start: 7, end: 11, rule: hedge }
+    clarity: false
+
+  - name: clarity_mid_repeat
+    note: "같은 mid 표현이 다른 위치에 두 번 — 각각 센다"
+    text: "멋진 제목과 멋진 부제"
+    hits:
+      - { text: "멋진", start: 0, end: 2, rule: vague_quality }
+      - { text: "멋진", start: 7, end: 9, rule: vague_quality }
+    clarity: false
+
+  - name: clarity_low_only
+    note: "low는 여러 건이어도 clarity에 영향이 없고 hits에는 담긴다"
+    text: "그거랑 이거 비교해줘"
+    hits:
+      - { text: "그거", start: 0, end: 2, rule: vague_reference }
+      - { text: "이거", start: 4, end: 6, rule: vague_reference }
+    clarity: true
+
+  - name: clarity_no_hit
+    text: "회의록을 세 줄로 요약해줘"
+    hits: []
+    clarity: true
+
+  # 겹침
+  - name: overlap_term_term
+    note: "term '알아서 잘'(0~5) ⊃ '알아서'(0~3) — 긴 쪽 하나"
+    text: "알아서 잘 써줘"
+    hits:
+      - { text: "알아서 잘", start: 0, end: 5, rule: delegation }
+    clarity: false
+
+  - name: overlap_term_pattern
+    note: "패턴 '많이 길게'(0~5) ⊃ term '많이'(0~2)·'길게'(3~5) — 긴 쪽 하나"
+    text: "많이 길게 써줘"
+    hits:
+      - { text: "많이 길게", start: 0, end: 5, rule: vague_quantity }
+    clarity: false
+
+  # 알려진 오탐
+  - name: known_false_positive_substring
+    note: "알려진 오탐 — 부분 문자열 매칭이라 '이거나'의 '이거'가 잡힌다 (v1.0 허용, model-design.md > 6.3)"
+    text: "이거나 저거 중에 골라줘"
+    hits:
+      - { text: "이거", start: 0, end: 2, rule: vague_reference }
+    clarity: true
