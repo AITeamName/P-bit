@@ -30,3 +30,17 @@ categories:
   vague_reference: # 지시 대상 불명
     weight: low
     terms: ["이거", "그거", "저번 그거", "아까 그"]
+
+# 패턴 규칙 (model-design.md > 6.2)
+# regex: Python re, 플래그는 re.MULTILINE만 (6.3). $는 줄 끝마다 맞는다.
+# category: 위 categories 키. 패턴 검출의 hits[].rule과 weight는 이 카테고리를 따른다.
+# 작은따옴표 문자열이라 \s 등은 YAML에서 이스케이프되지 않고 그대로 정규식에 전달된다.
+patterns:
+  - regex: '(좀|약간|조금|많이|꽤|엄청)\s*(길게|짧게|자세히|간단히|간단하게)' # 정도 부사 + 형용사 (기준 없는 수식)
+    category: vague_quantity
+  - regex: '(것\s*같아|인\s*듯|같은데)[\.\s]*$' # ~것 같아 / ~인 듯 (판단 유보)
+    category: hedge
+  - regex: '알아서\s*(해|해줘|만들어|써|정리)' # 알아서 + 동사
+    category: delegation
+  - regex: '(여러|몇)\s*개' # 숫자 없는 '개' 요구
+    category: vague_quantity
