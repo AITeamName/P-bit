@@ -10,6 +10,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.util.List;
+import java.util.Map;
+
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -85,6 +88,30 @@ class ErrorHandlingTest {
 	}
 
 	@Test
+	@WithMockUser
+	void 비즈니스_예외의_문구_fallback_Retry_After를_응답에_담는다() throws Exception {
+		mockMvc.perform(get("/test-errors/ai-rate-limited"))
+				.andExpect(status().isTooManyRequests())
+				.andExpect(header().string("Retry-After", "7"))
+				.andExpect(jsonPath("$.error.code").value("AI_RATE_LIMITED"))
+				.andExpect(jsonPath("$.error.userMessage").value("요청이 많아요. 7초 뒤에 다시 시도해주세요."))
+				.andExpect(jsonPath("$.error.retryable").value(true))
+				.andExpect(jsonPath("$.fallback.ambiguity.matchedRules[0]").value("vague_quantity"))
+				.andExpect(jsonPath("$.fallback.metrics.promptCharLen").value(42));
+	}
+
+	@Test
+	@WithMockUser
+	void 문구가_없으면_ErrorCode_기본_문구를_쓰고_Retry_After를_넣지_않는다() throws Exception {
+		mockMvc.perform(get("/test-errors/ai-unavailable"))
+				.andExpect(status().isServiceUnavailable())
+				.andExpect(header().doesNotExist("Retry-After"))
+				.andExpect(jsonPath("$.error.code").value("AI_UNAVAILABLE"))
+				.andExpect(jsonPath("$.error.userMessage").value("잠시 후 다시 시도해주세요."))
+				.andExpect(jsonPath("$.fallback").value(nullValue()));
+	}
+
+	@Test
 	void 허용된_프론트_주소의_preflight는_통과한다() throws Exception {
 		mockMvc.perform(options("/test-errors/business")
 						.header("Origin", FRONT_ORIGIN)
@@ -119,6 +146,20 @@ class ErrorHandlingTest {
 		@GetMapping("/test-errors/unexpected")
 		void unexpected() {
 			throw new IllegalStateException("내부 원인");
+		}
+
+		@GetMapping("/test-errors/ai-rate-limited")
+		void aiRateLimited() {
+			Map<String, Object> fallback = Map.of(
+					"ambiguity", Map.of("hits", List.of(), "matchedRules", List.of("vague_quantity")),
+					"metrics", Map.of("promptCharLen", 42, "revisionCount", 0)
+			);
+			throw new BusinessException(ErrorCode.AI_RATE_LIMITED, "요청이 많아요. 7초 뒤에 다시 시도해주세요.", fallback, "7");
+		}
+
+		@GetMapping("/test-errors/ai-unavailable")
+		void aiUnavailable() {
+			throw new BusinessException(ErrorCode.AI_UNAVAILABLE, null, null, null);
 		}
 
 	}
