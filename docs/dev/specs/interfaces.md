@@ -375,7 +375,7 @@ v1.0 명세에 요청/응답 스키마가 없어 구현 전에 이 문서에 추
 | `POST /v1/summarize/reason` | 미작성 |
 | `POST /v1/ambiguity/check` | 작성 (3.12) |
 | `GET /v1/rubric/version` | 작성 (3.13) |
-| `GET /v1/tasks/{domain}` | 미작성 — 도메인별 진단 과제 수·문구 미정 (`system-design.md` 7장 7번) 확정 후 |
+| `GET /v1/tasks/{domain}` | **BE 제안 (3.14)** — LLM 확인 전. 도메인별 진단 과제 수·문구는 미정 (`system-design.md` 7장 7번) |
 
 ### 3.8 공통 규칙
 
@@ -572,6 +572,47 @@ flowchart TB
 | `UNAUTHORIZED` | 401 | `X-Internal-Token` 불일치 |
 | `RUBRIC_NOT_LOADED` | 503 | 루브릭 로드 전 또는 로드 실패 |
 
+### 3.14 `GET /v1/tasks/{domain}` (BE 제안 — LLM 확인 전)
+
+> 온보딩 시작 API(KAN-91)가 고정 과제를 받기 위해 백엔드가 먼저 제안한 형식이다. LLM이 확인하면 이 표시를 지우고, 바뀐 부분은 Spring DTO를 같이 고친다 (9장 12번). 아래 응답의 과제 문구는 형식을 보이기 위한 예시다.
+
+온보딩 진단에 쓸 도메인별 고정 과제를 반환한다. 헤더 규칙은 3.12와 같다. LLM을 호출하지 않는다.
+
+**Path**
+
+| 값 | 규칙 |
+| --- | --- |
+| `domain` | `marketing` · `study` · `coding` · `creative`. `etc`는 `400 UNSUPPORTED_DOMAIN` (10장) |
+
+**Response (200)**
+
+```json
+{
+  "meta": { "request_id": "9ab2...", "rubric_version": "v1.0" },
+  "domain": "marketing",
+  "task": {
+    "task_id": "fixed_marketing_001",
+    "title": "캠페인 성과 보고서",
+    "description": "이번 분기 마케팅 캠페인 성과를 팀장에게 보고하는 글을 AI에게 맡기려고 합니다. AI에게 보낼 프롬프트를 작성해 주세요."
+  }
+}
+```
+
+| 필드 | 규칙 |
+| --- | --- |
+| `task.task_id` | 64자 이하. Spring이 `coaching_sessions.task_id`에 저장하고, 이후 `/v1/analyze` 요청의 `task_id`로 보낸다 |
+| `task.title` | 화면 제목. 사용자 프롬프트가 아니므로 로그에 남겨도 된다 |
+| `task.description` | 화면에 그대로 보여 주는 과제 설명 |
+| 같은 도메인 | 같은 `rubric_version`에서는 항상 같은 과제를 반환한다. 진단 결과를 도메인별로 비교하기 위해서다 |
+
+**에러** (형식은 3.10)
+
+| code | HTTP | 발생 조건 |
+| --- | --- | --- |
+| `UNAUTHORIZED` | 401 | `X-Internal-Token` 불일치 |
+| `UNSUPPORTED_DOMAIN` | 400 | `domain=etc` 또는 모르는 도메인 |
+| `RUBRIC_NOT_LOADED` | 503 | 과제·루브릭 로드 전 또는 로드 실패 |
+
 ---
 
 ## 4. 호출 정책
@@ -735,6 +776,7 @@ FastAPI ── 60초 안에 같은 키면 같은 응답 반환 (3.11)
 | 9 | **(LLM 제안 C) Uvicorn 워커 2개와 메모리 캐시.** 워커마다 캐시가 따로라 중복을 못 막는다. 워커 1개 또는 공유 저장소 (5.2, `architecture.md` 2.6) | LLM, 클라우드 | 제안 |
 | 10 | **(LLM 제안 D) Nginx가 직접 내는 응답의 대응.** Nginx 504(30s 절단)·413(1MB 초과)는 FastAPI `error` 봉투가 없다. 6.2 대응표에 추가 필요 (예: 둘 다 `AI_UNAVAILABLE`/`INTERNAL_ERROR`) | 백엔드, 클라우드 | 제안 |
 | 11 | **(LLM 제안 E) `/health`·`/ready` 인증.** 헬스체크는 토큰 없이 허용할지 (3.2) | LLM, 클라우드 | **확정** — 토큰 없이 허용 (1.2, 3.2, 5.1) |
+| 12 | **(BE 제안) `GET /v1/tasks/{domain}` 응답 형식.** 온보딩 시작 API(KAN-91)용으로 3.14에 먼저 적었다. 필드 이름·과제 수(도메인당 1개)·같은 도메인이면 같은 과제를 주는지 확인 | LLM | 제안 |
 
 ---
 
@@ -754,3 +796,4 @@ FastAPI ── 60초 안에 같은 키면 같은 응답 반환 (3.11)
 | 2026-11-19 | 4–10장 "LLM 명세 x.x" 참조를 문서 안 절 번호로 변경, 내부 토큰 `AI_INTERNAL_TOKEN` 통일(9장 #4 확정), `fallback` 구성 수정, LLM 제안 A–E를 9장 #7–11로 병합 | LLM |
 | 2026-12-02 | `ambiguity.hits` 위치 정보 객체화·`clarity` 기준 정리(3.3·3.10), 3.12 `POST /v1/ambiguity/check`·3.13 `GET /v1/rubric/version` 작성, 3.7 표 갱신, 9장 #2(측정 레벨 값)·#11(헬스체크 인증) 확정 | LLM |
 | 2026-12-02 | 3.2 `/health` 응답 본문(`{"status": "ok"}`) 정의 | LLM |
+| 2026-12-13 | 3.14 `GET /v1/tasks/{domain}` 응답 형식 BE 제안 추가(LLM 확인 전), 3.7 표 갱신, 9장 12번 추가 (KAN-91) | 백엔드 |
