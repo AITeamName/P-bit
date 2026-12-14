@@ -110,6 +110,14 @@ public class CoachingSession {
 		this.completedAt = now;
 	}
 
+	// 중간 이탈. 진행 중인 세션만 바꿀 수 있다. 이탈 세션의 이벤트·기록은 지우지 않고 남긴다
+	public void abandon() {
+		if (!isInProgress()) {
+			throw new BusinessException(ErrorCode.SESSION_STATE_INVALID);
+		}
+		this.status = SessionStatus.ABANDONED;
+	}
+
 	// 첫 판정에서만 기록한다. 이후 판정의 버전은 이벤트마다 남는다
 	public void recordRubricVersion(String rubricVersion) {
 		if (this.rubricVersion == null) {

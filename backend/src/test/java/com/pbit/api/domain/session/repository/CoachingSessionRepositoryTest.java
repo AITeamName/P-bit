@@ -21,6 +21,8 @@ import com.pbit.api.domain.session.entity.SessionStatus;
 import com.pbit.api.domain.user.entity.Domain;
 import com.pbit.api.domain.user.entity.User;
 import com.pbit.api.domain.user.repository.UserRepository;
+import com.pbit.api.global.error.BusinessException;
+import com.pbit.api.global.error.ErrorCode;
 import com.pbit.api.support.TestJwtConfig;
 
 import jakarta.persistence.EntityManager;
@@ -120,6 +122,34 @@ class CoachingSessionRepositoryTest {
 		assertThatThrownBy(() -> coachingSessionRepository.saveAndFlush(
 			CoachingSession.startOnboarding(UUID.randomUUID(), Domain.MARKETING, "fixed_marketing_001", TestJwtConfig.NOW)))
 			.isInstanceOf(DataIntegrityViolationException.class);
+	}
+
+	@Test
+	void 진행_중_온보딩_세션_조회는_온보딩이고_상태가_맞는_것만_돌려준다() {
+		CoachingSession inProgress = start();
+		CoachingSession completed = start();
+		completed.complete(TestJwtConfig.NOW);
+		coachingSessionRepository.saveAndFlush(completed);
+		entityManager.clear();
+
+		assertThat(coachingSessionRepository.findByUserIdAndOnboardingTrueAndStatus(userId, SessionStatus.IN_PROGRESS))
+			.extracting(CoachingSession::getId)
+			.containsExactly(inProgress.getId());
+		assertThat(coachingSessionRepository.findByUserIdAndOnboardingTrueAndStatus(UUID.randomUUID(), SessionStatus.IN_PROGRESS))
+			.isEmpty();
+	}
+
+	@Test
+	void 이탈_처리하면_ABANDONED로_저장되고_끝난_세션은_이탈_처리할_수_없다() {
+		CoachingSession session = start();
+		session.abandon();
+		coachingSessionRepository.saveAndFlush(session);
+
+		assertThat(jdbcTemplate.queryForObject("SELECT status FROM coaching_sessions WHERE id = ?", String.class, session.getId()))
+			.isEqualTo("ABANDONED");
+		assertThatThrownBy(session::abandon)
+			.isInstanceOfSatisfying(BusinessException.class,
+				e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.SESSION_STATE_INVALID));
 	}
 
 	private CoachingSession start() {

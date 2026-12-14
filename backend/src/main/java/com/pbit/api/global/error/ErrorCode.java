@@ -30,6 +30,9 @@ public enum ErrorCode {
 	// 코칭 세션
 	SESSION_STATE_INVALID(HttpStatus.CONFLICT, "진행 순서가 맞지 않아요. 처음부터 다시 시도해주세요.", false),
 
+	// 온보딩
+	ONBOARDING_ALREADY_COMPLETED(HttpStatus.CONFLICT, "이미 온보딩을 마쳤어요.", false),
+
 	// 약관
 	TERM_NOT_FOUND(HttpStatus.NOT_FOUND, "약관을 찾을 수 없어요.", false),
 
