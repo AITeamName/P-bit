@@ -25,6 +25,7 @@ import com.pbit.api.domain.onboarding.dto.request.OnboardingStartRequest;
 import com.pbit.api.domain.onboarding.dto.response.OnboardingStartResponse;
 import com.pbit.api.domain.onboarding.service.OnboardingService;
 import com.pbit.api.domain.onboarding.service.OnboardingStartResult;
+import com.pbit.api.domain.session.entity.CoachingMode;
 import com.pbit.api.domain.user.entity.Domain;
 import com.pbit.api.domain.user.entity.SelfReportedLevel;
 import com.pbit.api.global.config.CorsConfig;
@@ -43,7 +44,7 @@ class OnboardingControllerTest {
 	private static final UUID SESSION_ID = UUID.fromString("0a7e0000-0000-0000-0000-000000000001");
 	private static final String URL = "/api/v1/onboarding";
 	private static final OnboardingStartResponse RESPONSE = new OnboardingStartResponse(SESSION_ID,
-			new OnboardingStartResponse.Task("fixed_marketing_001", "캠페인 성과 보고서", "과제 설명"));
+			CoachingMode.DIAGNOSE, true, true, new OnboardingStartResponse.Task("fixed_marketing_001", "상황 문구"));
 
 	@Autowired
 	private MockMvc mockMvc;
@@ -58,9 +59,12 @@ class OnboardingControllerTest {
 		mockMvc.perform(authorized(body("MARKETING", "INTERMEDIATE")))
 				.andExpect(status().isCreated())
 				.andExpect(jsonPath("$.sessionId").value(SESSION_ID.toString()))
+				.andExpect(jsonPath("$.mode").value("DIAGNOSE"))
+				.andExpect(jsonPath("$.isOnboarding").value(true))
+				.andExpect(jsonPath("$.levelAvailable").value(true))
 				.andExpect(jsonPath("$.task.taskId").value("fixed_marketing_001"))
-				.andExpect(jsonPath("$.task.title").value("캠페인 성과 보고서"))
-				.andExpect(jsonPath("$.task.description").value("과제 설명"));
+				.andExpect(jsonPath("$.task.situation").value("상황 문구"))
+				.andExpect(jsonPath("$.onboarding").doesNotExist());
 		verify(onboardingService).start(USER_ID,
 				new OnboardingStartRequest(Domain.MARKETING, SelfReportedLevel.INTERMEDIATE));
 	}

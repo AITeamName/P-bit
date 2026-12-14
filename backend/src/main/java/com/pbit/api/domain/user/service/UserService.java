@@ -9,6 +9,7 @@ import com.pbit.api.global.error.BusinessException;
 import com.pbit.api.global.error.ErrorCode;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
@@ -40,6 +41,8 @@ public class UserService {
 
 	// 회원 행을 잠그고 온보딩 선택값을 저장한다. 잠금은 호출한 트랜잭션이 끝날 때 풀린다.
 	// 같은 회원의 온보딩 시작이 동시에 와도 세션 처리가 한 번에 하나씩 일어나게 한다 (OnboardingService)
+	// 바깥 트랜잭션이 없으면 잠금이 바로 풀리고 변경 감지도 일어나지 않으므로, 트랜잭션 밖에서 부르면 바로 실패시킨다
+	@Transactional(propagation = Propagation.MANDATORY)
 	public void chooseOnboardingProfile(UUID userId, Domain domain, SelfReportedLevel selfReportedLevel) {
 		User user = userRepository.findByIdForUpdate(userId)
 				.filter(found -> !found.isDeleted())

@@ -206,15 +206,14 @@ class AiClientTest {
 				.andRespond(withSuccess("""
 						{"meta":{"request_id":"req-1","rubric_version":"v1.0"},
 						 "domain":"marketing",
-						 "task":{"task_id":"fixed_marketing_001","title":"캠페인 성과 보고서","description":"과제 설명"}}
+						 "task":{"task_id":"fixed_marketing_001","situation":"상황 문구"}}
 						""", MediaType.APPLICATION_JSON));
 
 		TaskResponse response = aiClient.getTask(Domain.MARKETING);
 
 		assertThat(response.domain()).isEqualTo(Domain.MARKETING);
 		assertThat(response.task().taskId()).isEqualTo("fixed_marketing_001");
-		assertThat(response.task().title()).isEqualTo("캠페인 성과 보고서");
-		assertThat(response.task().description()).isEqualTo("과제 설명");
+		assertThat(response.task().situation()).isEqualTo("상황 문구");
 		server.verify();
 	}
 
@@ -238,7 +237,7 @@ class AiClientTest {
 		server.expect(once(), requestTo(BASE_URL + "/v1/tasks/study"))
 				.andRespond(withSuccess("""
 						{"meta":{"request_id":"req-1","rubric_version":"v1.0"},"domain":"study",
-						 "task":{"task_id":"fixed_study_001","title":"t","description":"d"}}
+						 "task":{"task_id":"fixed_study_001","situation":"s"}}
 						""", MediaType.APPLICATION_JSON));
 
 		assertThat(aiClient.getTask(Domain.STUDY).task().taskId()).isEqualTo("fixed_study_001");

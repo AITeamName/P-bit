@@ -25,6 +25,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import com.pbit.api.domain.onboarding.dto.request.OnboardingStartRequest;
+import com.pbit.api.domain.session.entity.CoachingMode;
 import com.pbit.api.domain.session.service.CoachingSessionService;
 import com.pbit.api.domain.user.entity.Domain;
 import com.pbit.api.domain.user.entity.SelfReportedLevel;
@@ -87,7 +88,10 @@ class OnboardingServiceTest {
 
 		assertThat(result.resumed()).isFalse();
 		assertThat(result.response().task().taskId()).isEqualTo("fixed_marketing_001");
-		assertThat(result.response().task().description()).isEqualTo("fixed_marketing_001 설명");
+		assertThat(result.response().task().situation()).isEqualTo("fixed_marketing_001 상황 문구");
+		assertThat(result.response().mode()).isEqualTo(CoachingMode.DIAGNOSE);
+		assertThat(result.response().isOnboarding()).isTrue();
+		assertThat(result.response().levelAvailable()).isTrue();
 
 		Map<String, Object> user = jdbcTemplate.queryForMap(
 				"SELECT domain, self_reported_level, onboarding_completed FROM users WHERE id = ?", userId);
@@ -230,7 +234,7 @@ class OnboardingServiceTest {
 
 	private static TaskResponse task(AiEnums.Domain domain, String taskId) {
 		return new TaskResponse(new TaskResponse.Meta("req-1", "v1.0"), domain,
-				new TaskResponse.Task(taskId, "과제 제목", taskId + " 설명"));
+				new TaskResponse.Task(taskId, taskId + " 상황 문구"));
 	}
 
 }

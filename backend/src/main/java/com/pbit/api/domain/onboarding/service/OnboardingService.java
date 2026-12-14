@@ -50,7 +50,7 @@ public class OnboardingService {
 			return coachingSessionService.startOnboarding(userId, domain, task.taskId());
 		});
 
-		return new OnboardingStartResult(OnboardingStartResponse.of(session.sessionId(), task), session.resumed());
+		return new OnboardingStartResult(OnboardingStartResponse.of(session.sessionId(), domain, task), session.resumed());
 	}
 
 	private TaskResponse.Task fetchTask(Domain domain) {
@@ -58,7 +58,7 @@ public class OnboardingService {
 		TaskResponse.Task task = response == null ? null : response.task();
 		// 과제 없이 세션을 만들면 이후 진단을 진행할 수 없으므로 계약 위반으로 처리한다 (KAN-90 결정: 계약과 다른 응답은 INTERNAL_ERROR)
 		if (task == null || task.taskId() == null || task.taskId().isBlank() || task.taskId().length() > TASK_ID_MAX
-				|| task.description() == null || task.description().isBlank()) {
+				|| task.situation() == null || task.situation().isBlank()) {
 			log.error("AI task response does not match the contract: domain={}, taskId={}", domain,
 					task == null ? null : task.taskId());
 			throw new BusinessException(ErrorCode.INTERNAL_ERROR);

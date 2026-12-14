@@ -18,7 +18,7 @@ public record TaskResponse(
 	}
 
 	@JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
-	public record Task(String taskId, String title, String description) {
+	public record Task(String taskId, String situation) {
 	}
 
 }
