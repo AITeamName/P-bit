@@ -574,7 +574,7 @@ flowchart TB
 
 ### 3.14 `GET /v1/tasks/{domain}` (BE 제안 — LLM 확인 전)
 
-> 온보딩 시작 API(KAN-91)가 고정 과제를 받기 위해 백엔드가 먼저 제안한 형식이다. LLM이 확인하면 이 표시를 지우고, 바뀐 부분은 Spring DTO를 같이 고친다 (9장 12번). 아래 응답의 과제 문구는 형식을 보이기 위한 예시다.
+> 온보딩 시작 API(KAN-91)가 고정 과제를 받기 위해 백엔드가 먼저 제안한 형식이다. LLM이 확인하면 이 표시를 지우고, 바뀐 부분은 Spring DTO를 같이 고친다 (9장 12번). 과제 필드는 Notion API 명세서 > 엔드포인트 > 과제 조회·온보딩 시작의 `taskId`·`situation`에 맞췄다. 아래 응답의 상황 문구는 형식을 보이기 위한 예시다.
 
 온보딩 진단에 쓸 도메인별 고정 과제를 반환한다. 헤더 규칙은 3.12와 같다. LLM을 호출하지 않는다.
 
@@ -592,8 +592,7 @@ flowchart TB
   "domain": "marketing",
   "task": {
     "task_id": "fixed_marketing_001",
-    "title": "캠페인 성과 보고서",
-    "description": "이번 분기 마케팅 캠페인 성과를 팀장에게 보고하는 글을 AI에게 맡기려고 합니다. AI에게 보낼 프롬프트를 작성해 주세요."
+    "situation": "신제품 출시를 앞두고 팀장님께 캠페인 성과를 보고해야 해요. AI에게 어떻게 요청하시겠어요?"
   }
 }
 ```
@@ -601,8 +600,7 @@ flowchart TB
 | 필드 | 규칙 |
 | --- | --- |
 | `task.task_id` | 64자 이하. Spring이 `coaching_sessions.task_id`에 저장하고, 이후 `/v1/analyze` 요청의 `task_id`로 보낸다 |
-| `task.title` | 화면 제목. 사용자 프롬프트가 아니므로 로그에 남겨도 된다 |
-| `task.description` | 화면에 그대로 보여 주는 과제 설명 |
+| `task.situation` | 화면에 그대로 보여 주는 상황 문구. 비어 있으면 안 된다 |
 | 같은 도메인 | 같은 `rubric_version`에서는 항상 같은 과제를 반환한다. 진단 결과를 도메인별로 비교하기 위해서다 |
 
 **에러** (형식은 3.10)
@@ -797,3 +795,4 @@ FastAPI ── 60초 안에 같은 키면 같은 응답 반환 (3.11)
 | 2026-12-02 | `ambiguity.hits` 위치 정보 객체화·`clarity` 기준 정리(3.3·3.10), 3.12 `POST /v1/ambiguity/check`·3.13 `GET /v1/rubric/version` 작성, 3.7 표 갱신, 9장 #2(측정 레벨 값)·#11(헬스체크 인증) 확정 | LLM |
 | 2026-12-02 | 3.2 `/health` 응답 본문(`{"status": "ok"}`) 정의 | LLM |
 | 2026-12-13 | 3.14 `GET /v1/tasks/{domain}` 응답 형식 BE 제안 추가(LLM 확인 전), 3.7 표 갱신, 9장 12번 추가 (KAN-91) | 백엔드 |
+| 2026-12-14 | 3.14 과제 필드를 Notion API 명세서에 맞춰 `situation` 하나로 변경 (`title`·`description` 삭제) (KAN-91) | 백엔드 |
