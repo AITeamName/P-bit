@@ -513,9 +513,10 @@ ai-server/prompts/rubric/
 ```
 
 - **이미 배포된 버전 디렉터리는 수정하지 않는다** (CONTRIBUTING 7절). 과거 이벤트의 `rubric_version`을 그때의 기준으로 해석할 수 있어야 하기 때문이다.
-    - 동결 시점: Spring이 판정 결과를 내는 엔드포인트(`/v1/analyze`, `/v1/assemble/after`, `/v1/ambiguity/check`) 중 하나를 처음 호출하는 코드가 배포된 때. 테스트·운영 환경을 가리지 않는다.
+    - 동결 시점: Spring 서비스 코드가 AI 서버 호출 클라이언트(`AiClient`)로 판정 결과를 내는 엔드포인트(`/v1/analyze`, `/v1/assemble/after`, `/v1/ambiguity/check`) 중 하나를 처음 호출하는 코드가 배포된 때. 테스트·운영 환경을 가리지 않는다.
+        - `AiClient`에 호출 메서드가 있는 것만으로는 동결되지 않는다. 그 메서드를 부르는 서비스 코드가 기준이다.
         - 판정하지 않는 엔드포인트(`/v1/tasks/{domain}`, `/v1/rubric/version`)는 응답에 `rubric_version`이 있어도 동결 기준이 아니다.
-        - 테스트 환경은 `develop` push로 자동 배포되므로(`docs/ops/deploy.md` 2절), 그 호출 코드를 담은 백엔드 PR이 `develop`에 머지된 때가 동결 시점이다.
+        - 테스트 환경은 `develop` push로 자동 배포되므로(`docs/ops/deploy.md` 2절), 그 서비스 코드를 담은 백엔드 PR이 `develop`에 머지된 때가 동결 시점이다.
     - 알림: 백엔드는 그 PR을 머지하기 전에 LLM 파트를 리뷰어로 지정한다. 그 PR이 승인되면 그때의 `RUBRIC_VERSION` 디렉터리가 동결된다.
     - 동결 전에는 같은 버전 디렉터리에 파일을 추가하거나 수정할 수 있다.
     - 동결되면 LLM 파트가 이 문서 변경 이력에 "`v1.0` 동결 (PR N번)"을 남긴다.
@@ -1128,4 +1129,4 @@ S001,marketing,persona,F,T,F,F,F,F,0.80,-,과제문 "마케팅팀 사원" 베껴
 | 2026-11-21 | MVP 계획(`docs/planning/mvp.md`) 결정 반영: 레이더(2.5) MVP 범위 밖 표시, 신고 vs 실측 표시 확정(5.4) | LLM |
 | 2026-12-12 | 루브릭 v1.0 파일 이전 반영: 레벨 임계값 파일 `ko/levels.yaml`과 레벨 구조(1.5·4.1), 판정 기준에 `levels` 추가·버전 동결 기준(4.1), 4장 머리말에 실체값 위치 표, 4.3·4.6 YAML 블록을 파일 위치 안내로 교체 | LLM |
 | 2026-12-14 | 루브릭 버전 동결 기준을 Spring의 첫 호출 배포(`/v1/analyze`·`/v1/ambiguity/check`)로 구체화하고 백엔드 알림·동결 기록 방식 추가(4.1) | LLM |
-| 2026-12-16 | 루브릭 버전 동결 기준 엔드포인트를 판정 결과를 내는 엔드포인트로 한정(`/v1/assemble/after` 추가, 과제·버전 조회 제외)(4.1) | LLM |
+| 2026-12-16 | 루브릭 버전 동결 기준 엔드포인트를 판정 결과를 내는 엔드포인트로 한정(`/v1/assemble/after` 추가, 과제·버전 조회 제외), 동결 시점을 `AiClient`를 부르는 서비스 코드 기준으로 명확화(4.1) | LLM |
