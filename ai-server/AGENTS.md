@@ -24,13 +24,29 @@ uv run --directory ai-server pytest -q
 
 ```
 ai-server/
-├─ src/            main.py, routers/, services/, schemas/
-├─ prompts/rubric/{version}/   structure.yaml + ko/ (examples · phrases · ambiguity)
-└─ tests/
+├─ src/
+│  ├─ main.py                  ← uvicorn entry point (app = create_app())
+│  ├─ app.py                   ← create_app: settings, routers, error handlers, middleware
+│  ├─ config.py                ← environment settings (docs/ops/env.md 2절)
+│  ├─ middleware.py            ← request ID (X-Request-Id)
+│  ├─ auth.py                  ← internal token check (X-Internal-Token)
+│  ├─ errors.py                ← error codes, error envelope, exception handlers
+│  ├─ routers/                 ← endpoints (interfaces.md 3장)
+│  ├─ services/                ← judgment, metrics, rubric loading
+│  └─ schemas/                 ← request/response models (the contract)
+├─ prompts/rubric/{version}/   ← rubric version = directory name
+│  ├─ structure.yaml           ← elements, levels, attribute map
+│  └─ ko/                      ← language-specific files
+│     ├─ levels.yaml           ← level thresholds
+│     ├─ examples.yaml         ← few-shot examples
+│     ├─ phrases.yaml          ← sentence templates
+│     └─ ambiguity.yaml        ← ambiguity dictionary
+└─ tests/                      ← pytest, LLM calls mocked
 ```
 
 - Rubrics, thresholds, and sentence templates live in `prompts/rubric/{RUBRIC_VERSION}/`. Do not hardcode them (`docs/dev/llm/model-design.md` > 4.1).
 - Define request and response models as Pydantic models in `src/schemas/`. These models are the contract in `interfaces.md` 3장.
+- Raise contract errors as `ApiError(code)` from `src/errors.py`. Do not build error bodies or status codes by hand (`docs/dev/specs/interfaces.md` > 3.10).
 
 ## 3. Rules
 
@@ -50,7 +66,7 @@ ai-server/
 ### Rubric (`docs/dev/llm/model-design.md` > 4.1)
 
 - Version = directory. Never edit a deployed version directory. To change it, create a new version directory.
-- Raise `RUBRIC_VERSION` when the judgment criteria (`structure` · `examples` · `ambiguity`) or the judge model change. Text-only changes that do not affect judgment (`phrases`) get a patch version.
+- Raise `RUBRIC_VERSION` when the judgment criteria (`structure` · `levels` · `examples` · `ambiguity`) or the judge model change. Text-only changes that do not affect judgment (`phrases`) get a patch version.
 
 ### Judgment (`docs/dev/llm/model-design.md` > 3.1 · 3.2 · 3.3 · 1.10)
 

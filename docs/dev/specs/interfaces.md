@@ -1,7 +1,7 @@
 # 인터페이스 계약 — Spring Boot ↔ FastAPI
 
 > 담당: 백엔드 · LLM 파트 공동 — 양쪽 승인 후 확정 · 상태: 초안 · 작성일: 2026-11-14 · 최종 수정: 2026-12-14
-> 관련 이슈: KAN-66 · KAN-43 · KAN-85
+> 관련 이슈: KAN-66 · KAN-43 · KAN-85 · KAN-86
 > 기준 문서: LLM 파트 기술 명세서 v1.0 · 백엔드 기술 기획서 v1.0
 
 ---
@@ -150,7 +150,6 @@ sequenceDiagram
 
 ```json
 {
-  "request_id": "7c1e...",
   "mode": "diagnose",
   "channel": "sidebar",
   "domain": "marketing",
@@ -168,7 +167,6 @@ sequenceDiagram
 
 | 필드 | 타입 | 필수 | 비고 |
 | --- | --- | --- | --- |
-| `request_id` | string | — | ⚠️ 9장 논의 사항 1: 본문에서 제거하고 `X-Request-Id` 헤더만 쓰는 안 검토 중 |
 | `mode` | `diagnose` · `retrospect` · `review` | ✅ | 레벨 변경 가능 여부가 여기서 갈린다 |
 | `channel` | `sidebar` · `web` | ✅ | **로깅 전용.** 판정 로직에 쓰지 않는다 |
 | `domain` | `marketing` · `study` · `coding` · `creative` · `etc` | ✅ | 과제 선택과 보조 로깅용. `etc` 처리는 10장 |
@@ -268,7 +266,6 @@ sequenceDiagram
 
 ```json
 {
-  "request_id": "9ab2...",
   "mode": "diagnose",
   "domain": "marketing",
   "before_prompt_text": "이번 분기 캠페인 성과 보고서를 작성해줘",
@@ -667,6 +664,7 @@ FastAPI ── 60초 안에 같은 키면 같은 응답 반환 (3.11)
 | `UNAUTHORIZED` 401 (내부 토큰 불일치) | `AI_UNAVAILABLE` 503 | 서버 설정 문제다. 사용자에게 401을 보내면 로그인 문제로 오해한다. 로그는 ERROR로 남긴다 |
 | `VALIDATION_ERROR` 400 | `INTERNAL_ERROR` 500 | Spring이 요청을 잘못 만든 것이다. 사용자 잘못이 아니다 |
 | `UNSUPPORTED_DOMAIN` 400 | 미정 | `domain=etc` 처리가 팀 미결정 (10장) |
+| `error` 봉투 없는 응답 — 404·405, 처리 안 된 예외 500, Nginx 504·413 | 5xx → `AI_UNAVAILABLE` 503 / 4xx → `INTERNAL_ERROR` 500 | FastAPI 기본 응답과 Nginx가 직접 내는 응답이라 `code`가 없다. HTTP 상태로 고른다. 처리 안 된 예외 500은 JSON이 아니라 `text/plain` 본문이다 (9장 #10) |
 
 200으로 오는 `degraded`, `JUDGE_TIMEOUT`, `SPAN_MISMATCH`, `ASSEMBLY_CONSTRAINT_VIOLATION`, `ANSWER_GENERATION_FAILED`는 에러가 아니라 응답 안의 표시다. Spring은 저장·전달만 하고 에러로 바꾸지 않는다.
 
@@ -724,7 +722,7 @@ FastAPI ── 60초 안에 같은 키면 같은 응답 반환 (3.11)
 
 | # | 내용 | 확인할 파트 | 상태 |
 | --- | --- | --- | --- |
-| 1 | 요청 본문의 `request_id`를 빼고 `X-Request-Id` 헤더만 쓰기 (응답 `meta.request_id`는 유지) | LLM | 확인 필요 |
+| 1 | 요청 본문의 `request_id`를 빼고 `X-Request-Id` 헤더만 쓰기 (응답 `meta.request_id`는 유지) | LLM | **확정** — 요청 본문에 두지 않는다. 요청 추적 기준은 `X-Request-Id` 헤더다 (3.3, 3.4, 3.12, 5.1) |
 | 2 | 측정 레벨 값이 `beginner` · `intermediate` · `advanced` 세 개뿐인지. 맞으면 `LV1` · `LV2` · `LV3`에 대응 | LLM | **확정** — 세 값뿐이다. `LV1` · `LV2` · `LV3`에 대응 (3.3, 7.2) |
 | 3 | 첫 요청이 처리 중일 때 같은 `Idempotency-Key`가 오면 기다렸다 같은 결과를 주는지, 새로 처리하는지 | LLM | 확인 필요 |
 | 4 | 내부 토큰 생성·보관 담당. 변수 이름이 Spring `AI_INTERNAL_TOKEN`, FastAPI `INTERNAL_TOKEN`으로 다르고 값은 같아야 한다 | LLM, 클라우드 | **확정** — 양쪽 모두 `AI_INTERNAL_TOKEN`, 생성·보관 클라우드 (5.1, `env.md` 1·2절) |
@@ -733,7 +731,7 @@ FastAPI ── 60초 안에 같은 키면 같은 응답 반환 (3.11)
 | 7 | **(LLM 제안 A) 요청 단위 시간 예산.** LLM 재시도를 포함하면 Nginx 30s를 넘는다 (1.4). FastAPI가 요청 기한을 두고 초과 시 재시도를 멈추고 `degraded`로 응답하는 안 (4.1, 1.4) | 백엔드, LLM | 제안 |
 | 8 | **(LLM 제안 B) 멱등성 캐시 대상 + 재시도 키.** 실패 응답을 캐시하면 같은 키로 재시도해도 60초 동안 같은 실패만 받는다. **정상 200만 캐시하고 4xx·5xx·`degraded`는 캐시하지 않는 안** — Spring 캐시도 같은 규칙 필요. 현재 웹 클라이언트(`frontend/web/src/api/client.ts`)는 호출마다 새 키를 만들어, #5(재시도 버튼은 같은 키)를 유지하려면 호출하는 쪽이 키를 넘길 수 있는 옵션이 필요하다 (5.2, 4.2) | 백엔드, 프론트 | 제안 |
 | 9 | **(LLM 제안 C) Uvicorn 워커 2개와 메모리 캐시.** 워커마다 캐시가 따로라 중복을 못 막는다. 워커 1개 또는 공유 저장소 (5.2, `architecture.md` 2.6) | LLM, 클라우드 | 제안 |
-| 10 | **(LLM 제안 D) Nginx가 직접 내는 응답의 대응.** Nginx 504(30s 절단)·413(1MB 초과)는 FastAPI `error` 봉투가 없다. 6.2 대응표에 추가 필요 (예: 둘 다 `AI_UNAVAILABLE`/`INTERNAL_ERROR`) | 백엔드, 클라우드 | 제안 |
+| 10 | **(LLM 제안 D) Nginx가 직접 내는 응답의 대응.** Nginx 504(30s 절단)·413(1MB 초과)는 FastAPI `error` 봉투가 없다. 6.2 대응표에 추가 필요 (예: 둘 다 `AI_UNAVAILABLE`/`INTERNAL_ERROR`) | 백엔드, 클라우드 | **확정** — 6.2 "`error` 봉투 없는 응답" 행. 504 → `AI_UNAVAILABLE`, 413 → `INTERNAL_ERROR` (FastAPI 404·405·500도 같은 규칙) |
 | 11 | **(LLM 제안 E) `/health`·`/ready` 인증.** 헬스체크는 토큰 없이 허용할지 (3.2) | LLM, 클라우드 | **확정** — 토큰 없이 허용 (1.2, 3.2, 5.1) |
 
 ---
@@ -754,4 +752,6 @@ FastAPI ── 60초 안에 같은 키면 같은 응답 반환 (3.11)
 | 2026-11-19 | 4–10장 "LLM 명세 x.x" 참조를 문서 안 절 번호로 변경, 내부 토큰 `AI_INTERNAL_TOKEN` 통일(9장 #4 확정), `fallback` 구성 수정, LLM 제안 A–E를 9장 #7–11로 병합 | LLM |
 | 2026-12-02 | `ambiguity.hits` 위치 정보 객체화·`clarity` 기준 정리(3.3·3.10), 3.12 `POST /v1/ambiguity/check`·3.13 `GET /v1/rubric/version` 작성, 3.7 표 갱신, 9장 #2(측정 레벨 값)·#11(헬스체크 인증) 확정 | LLM |
 | 2026-12-02 | 3.2 `/health` 응답 본문(`{"status": "ok"}`) 정의 | LLM |
+| 2026-12-13 | 3.3·3.4 요청 본문에서 `request_id` 삭제, 9장 #1(요청 추적 기준은 `X-Request-Id` 헤더) 확정 | LLM |
+| 2026-12-13 | 6.2에 `error` 봉투 없는 응답(404·405·500, Nginx 504·413) 대응 추가, 9장 #10 확정 | LLM |
 | 2026-12-14 | 3.12 `hits` 규칙 `담는 범위`에 숫자·단위 분량 표현(`cancel_patterns`) 규칙 추가 | LLM |
