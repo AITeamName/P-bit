@@ -112,7 +112,7 @@ cases:
     clarity: true
 
   - name: number_native_range
-    note: "'한두 줄'은 '두 줄'이 맞는다"
+    note: "묶음 수 '한두'를 수로 인정한다"
     text: "한두 줄로 간단하게"
     hits: []
     clarity: true
@@ -147,6 +147,51 @@ cases:
     text: "3자리 숫자로 짧게 만들어줘"
     hits:
       - { text: "짧게", start: 8, end: 10, rule: vague_quantity }
+    clarity: false
+
+  - name: number_native_pair
+    note: "묶음 수 '두세'·'서너'도 수로 인정한다"
+    text: "두세 문장으로 짧게"
+    hits: []
+    clarity: true
+
+  - name: number_native_pair_seoneo
+    text: "서너 줄로 짧게"
+    hits: []
+    clarity: true
+
+  # 숫자가 아닌 말 — 숫자로 읽지 않아야 vague_quantity가 남는다
+  - name: not_number_adjective_sentence
+    note: "'간단한'의 '한'은 수가 아니다 (수 앞에 한글이 붙음)"
+    text: "간단한 문장으로 짧게"
+    hits:
+      - { text: "짧게", start: 9, end: 11, rule: vague_quantity }
+    clarity: false
+
+  - name: not_number_adjective_scene
+    text: "자세한 장면 묘사를 길게"
+    hits:
+      - { text: "길게", start: 11, end: 13, rule: vague_quantity }
+    clarity: false
+
+  - name: not_number_adjective_step
+    text: "중요한 단계만 짧게"
+    hits:
+      - { text: "짧게", start: 8, end: 10, rule: vague_quantity }
+    clarity: false
+
+  - name: not_number_quarter
+    note: "'1분기'의 '분'은 시간이 아니다 (분(?!기|의|야|석))"
+    text: "1분기 매출 보고서를 짧게"
+    hits:
+      - { text: "짧게", start: 12, end: 14, rule: vague_quantity }
+    clarity: false
+
+  - name: not_number_fraction
+    note: "'3분의 1'은 시간과 구분할 수 없어 수로 보지 않는다"
+    text: "3분의 1로 줄여서 짧게"
+    hits:
+      - { text: "짧게", start: 11, end: 13, rule: vague_quantity }
     clarity: false
 
   # clarity 경계
@@ -217,5 +262,11 @@ cases:
   - name: known_false_negative_input_number
     note: "알려진 누락 — 숫자·단위가 입력 내용(파일 3개)을 가리켜도 '짧게'를 버린다 (v1.0 허용, model-design.md > 6.3)"
     text: "3개 파일을 비교해서 짧게 요약해줘"
+    hits: []
+    clarity: true
+
+  - name: known_false_negative_unit_suffix
+    note: "알려진 누락 — 단위 뒤에 글자가 붙어 다른 단어가 돼도('장면'의 '장') 수+단위로 읽어 '길게'를 버린다. 한편·장점·개념·줄기·초안도 같다 (v1.0 허용, model-design.md > 6.3)"
+    text: "한 장면을 길게 묘사해줘"
     hits: []
     clarity: true
