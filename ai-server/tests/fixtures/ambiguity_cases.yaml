@@ -1,0 +1,272 @@
+# 모호표현 검출 예문 — 입력 문장별 기대 결과
+# 사전: ai-server/prompts/rubric/v1.0/ko/ambiguity.yaml
+# 판정 규칙: docs/dev/llm/model-design.md > 6.3, hits 구조·겹침·정렬: docs/dev/specs/interfaces.md > 3.12
+#
+# - start/end는 코드포인트 기준, end는 포함하지 않는다 (text[start:end] == hits[].text).
+# - matched_rules는 hits에서 계산되므로 적지 않는다 (3.12: hits에 처음 나온 순서, 중복 없음).
+# - 아래 규칙은 v1.0 사전으로 만들 수 있는 문장이 없어 여기에 없다. 검출기 단위 테스트에서 별도 사전으로 확인한다.
+#   - 같은 시작·같은 길이일 때 term을 패턴보다 우선 (3.12 겹침)
+#   - 예외 구간과 일부만 겹치는 후보 버림, 예외 문구끼리 겹치면 합친 범위 제외 (6.3 1·3단계 — v1.0 예외 문구는 1개)
+# - 기대값은 이 버전 사전 기준이다. 사전을 바꾸면 rubric_version과 함께 이 파일도 고친다.
+
+rubric_version: v1.0
+
+cases:
+  # 카테고리별 term
+  - name: delegation_term
+    text: "적당히 정리해줘"
+    hits:
+      - { text: "적당히", start: 0, end: 3, rule: delegation }
+    clarity: false
+
+  - name: vague_quantity_term
+    text: "보고서를 짧게 요약해줘"
+    hits:
+      - { text: "짧게", start: 5, end: 7, rule: vague_quantity }
+    clarity: false
+
+  - name: hedge_term
+    text: "이 문단이 고민이야"
+    hits:
+      - { text: "고민이야", start: 6, end: 10, rule: hedge }
+    clarity: true
+
+  - name: vague_quality_term
+    text: "멋진 제목을 지어줘"
+    hits:
+      - { text: "멋진", start: 0, end: 2, rule: vague_quality }
+    clarity: true
+
+  - name: vague_reference_term
+    text: "이거 요약해줘"
+    hits:
+      - { text: "이거", start: 0, end: 2, rule: vague_reference }
+    clarity: true
+
+  # 패턴별
+  - name: pattern_degree_adverb
+    note: "정도 부사 + 형용사. '좀'·'자세히'는 term이 아니고 패턴으로만 잡힌다"
+    text: "좀 자세히 설명해줘"
+    hits:
+      - { text: "좀 자세히", start: 0, end: 5, rule: vague_quantity }
+    clarity: false
+
+  - name: pattern_hedge_multiline
+    note: "re.MULTILINE — 중간 줄 끝의 '것 같아'도 잡힌다"
+    text: "회의록 정리\n이 구조가 맞는 것 같아\n표로 만들어줘"
+    hits:
+      - { text: "것 같아", start: 16, end: 20, rule: hedge }
+    clarity: true
+
+  - name: pattern_delegation_verb
+    note: "term '알아서'(0~3)보다 패턴 '알아서 정리'(0~6)가 길어 패턴 하나만 남는다"
+    text: "알아서 정리해줘"
+    hits:
+      - { text: "알아서 정리", start: 0, end: 6, rule: delegation }
+    clarity: false
+
+  - name: pattern_count_without_number
+    text: "아이디어 몇 개 뽑아줘"
+    hits:
+      - { text: "몇 개", start: 5, end: 8, rule: vague_quantity }
+    clarity: false
+
+  # 예외 문구
+  - name: exception_core_only
+    note: "term '간단하게'가 예외 '핵심만 간단하게' 안에 있어 버린다"
+    text: "핵심만 간단하게 정리해줘"
+    hits: []
+    clarity: true
+
+  # 숫자·단위 분량 표현 (cancel_patterns) — 입력 어디에든 있으면 vague_quantity 검출을 모두 버린다
+  - name: number_before_term
+    text: "300자 내외로 짧게 써줘"
+    hits: []
+    clarity: true
+
+  - name: number_after_term
+    text: "간단하게 3줄로 요약해줘"
+    hits: []
+    clarity: true
+
+  - name: number_after_phrase
+    note: "여러 글자 term '너무 길지 않게'도 버린다"
+    text: "너무 길지 않게 500자로"
+    hits: []
+    clarity: true
+
+  - name: number_unit_first
+    text: "3줄로 간단하게 요약해줘"
+    hits: []
+    clarity: true
+
+  - name: number_time
+    text: "1분 안에 짧게 말해줘"
+    hits: []
+    clarity: true
+
+  - name: number_native
+    note: "한글 수(한~열) + 셀 수 있는 단위"
+    text: "두 문장으로 짧게 말해줘"
+    hits: []
+    clarity: true
+
+  - name: number_native_range
+    note: "묶음 수 '한두'를 수로 인정한다"
+    text: "한두 줄로 간단하게"
+    hits: []
+    clarity: true
+
+  - name: number_cancels_pattern
+    note: "패턴 검출 '좀 간단하게'도 같은 카테고리라 버린다"
+    text: "좀 간단하게 3줄로 써줘"
+    hits: []
+    clarity: true
+
+  - name: number_other_line
+    note: "기준이 다른 줄에 있어도 버린다 (범위 = 입력 전체)"
+    text: "피드 문구 써줘\n- 톤: 짧게\n- 분량: 300자 이내"
+    hits: []
+    clarity: true
+
+  - name: number_with_vague_count
+    note: "'3줄'이 있으면 '몇 개'도 버린다 — 상한·하한이 적히면 length 있음 (model-design.md > 4.4)"
+    text: "아이디어 몇 개, 각각 3줄로"
+    hits: []
+    clarity: true
+
+  - name: number_keeps_other_category
+    note: "vague_quantity만 버린다. delegation은 그대로"
+    text: "알아서 300자로 정리해줘"
+    hits:
+      - { text: "알아서", start: 0, end: 3, rule: delegation }
+    clarity: false
+
+  - name: number_seat_guard
+    note: "'3자리'의 '자리'는 글자 수가 아니다 (자(?!리)) — '짧게'가 남는다"
+    text: "3자리 숫자로 짧게 만들어줘"
+    hits:
+      - { text: "짧게", start: 8, end: 10, rule: vague_quantity }
+    clarity: false
+
+  - name: number_native_pair
+    note: "묶음 수 '두세'·'서너'도 수로 인정한다"
+    text: "두세 문장으로 짧게"
+    hits: []
+    clarity: true
+
+  - name: number_native_pair_seoneo
+    text: "서너 줄로 짧게"
+    hits: []
+    clarity: true
+
+  # 숫자가 아닌 말 — 숫자로 읽지 않아야 vague_quantity가 남는다
+  - name: not_number_adjective_sentence
+    note: "'간단한'의 '한'은 수가 아니다 (수 앞에 한글이 붙음)"
+    text: "간단한 문장으로 짧게"
+    hits:
+      - { text: "짧게", start: 9, end: 11, rule: vague_quantity }
+    clarity: false
+
+  - name: not_number_adjective_scene
+    text: "자세한 장면 묘사를 길게"
+    hits:
+      - { text: "길게", start: 11, end: 13, rule: vague_quantity }
+    clarity: false
+
+  - name: not_number_adjective_step
+    text: "중요한 단계만 짧게"
+    hits:
+      - { text: "짧게", start: 8, end: 10, rule: vague_quantity }
+    clarity: false
+
+  - name: not_number_quarter
+    note: "'1분기'의 '분'은 시간이 아니다 (분(?!기|의|야|석))"
+    text: "1분기 매출 보고서를 짧게"
+    hits:
+      - { text: "짧게", start: 12, end: 14, rule: vague_quantity }
+    clarity: false
+
+  - name: not_number_fraction
+    note: "'3분의 1'은 시간과 구분할 수 없어 수로 보지 않는다"
+    text: "3분의 1로 줄여서 짧게"
+    hits:
+      - { text: "짧게", start: 11, end: 13, rule: vague_quantity }
+    clarity: false
+
+  # clarity 경계
+  - name: clarity_high_one
+    text: "대충 써줘"
+    hits:
+      - { text: "대충", start: 0, end: 2, rule: delegation }
+    clarity: false
+
+  - name: clarity_mid_one
+    text: "괜찮은 문장으로 바꿔줘"
+    hits:
+      - { text: "괜찮은", start: 0, end: 3, rule: vague_quality }
+    clarity: true
+
+  - name: clarity_mid_two
+    note: "서로 다른 카테고리의 mid 2건"
+    text: "좋은 제목이 고민이야"
+    hits:
+      - { text: "좋은", start: 0, end: 2, rule: vague_quality }
+      - { text: "고민이야", start: 7, end: 11, rule: hedge }
+    clarity: false
+
+  - name: clarity_mid_repeat
+    note: "같은 mid 표현이 다른 위치에 두 번 — 각각 센다"
+    text: "멋진 제목과 멋진 부제"
+    hits:
+      - { text: "멋진", start: 0, end: 2, rule: vague_quality }
+      - { text: "멋진", start: 7, end: 9, rule: vague_quality }
+    clarity: false
+
+  - name: clarity_low_only
+    note: "low는 여러 건이어도 clarity에 영향이 없고 hits에는 담긴다"
+    text: "그거랑 이거 비교해줘"
+    hits:
+      - { text: "그거", start: 0, end: 2, rule: vague_reference }
+      - { text: "이거", start: 4, end: 6, rule: vague_reference }
+    clarity: true
+
+  - name: clarity_no_hit
+    text: "회의록을 세 줄로 요약해줘"
+    hits: []
+    clarity: true
+
+  # 겹침
+  - name: overlap_term_term
+    note: "term '알아서 잘'(0~5) ⊃ '알아서'(0~3) — 긴 쪽 하나"
+    text: "알아서 잘 써줘"
+    hits:
+      - { text: "알아서 잘", start: 0, end: 5, rule: delegation }
+    clarity: false
+
+  - name: overlap_term_pattern
+    note: "패턴 '많이 길게'(0~5) ⊃ term '많이'(0~2)·'길게'(3~5) — 긴 쪽 하나"
+    text: "많이 길게 써줘"
+    hits:
+      - { text: "많이 길게", start: 0, end: 5, rule: vague_quantity }
+    clarity: false
+
+  # 알려진 오탐·누락
+  - name: known_false_positive_substring
+    note: "알려진 오탐 — 부분 문자열 매칭이라 '이거나'의 '이거'가 잡힌다 (v1.0 허용, model-design.md > 6.3)"
+    text: "이거나 저거 중에 골라줘"
+    hits:
+      - { text: "이거", start: 0, end: 2, rule: vague_reference }
+    clarity: true
+
+  - name: known_false_negative_input_number
+    note: "알려진 누락 — 숫자·단위가 입력 내용(파일 3개)을 가리켜도 '짧게'를 버린다 (v1.0 허용, model-design.md > 6.3)"
+    text: "3개 파일을 비교해서 짧게 요약해줘"
+    hits: []
+    clarity: true
+
+  - name: known_false_negative_unit_suffix
+    note: "알려진 누락 — 단위 뒤에 글자가 붙어 다른 단어가 돼도('장면'의 '장') 수+단위로 읽어 '길게'를 버린다. 한편·장점·개념·줄기·초안도 같다 (v1.0 허용, model-design.md > 6.3)"
+    text: "한 장면을 길게 묘사해줘"
+    hits: []
+    clarity: true
