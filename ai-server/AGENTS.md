@@ -25,7 +25,12 @@ uv run --directory ai-server pytest -q
 ```
 ai-server/
 ├─ src/
-│  ├─ main.py                  ← app creation, router registration
+│  ├─ main.py                  ← uvicorn entry point (app = create_app())
+│  ├─ app.py                   ← create_app: settings, routers, error handlers, middleware
+│  ├─ config.py                ← environment settings (docs/ops/env.md 2절)
+│  ├─ middleware.py            ← request ID (X-Request-Id)
+│  ├─ auth.py                  ← internal token check (X-Internal-Token)
+│  ├─ errors.py                ← error codes, error envelope, exception handlers
 │  ├─ routers/                 ← endpoints (interfaces.md 3장)
 │  ├─ services/                ← judgment, metrics, rubric loading
 │  └─ schemas/                 ← request/response models (the contract)
@@ -41,6 +46,7 @@ ai-server/
 
 - Rubrics, thresholds, and sentence templates live in `prompts/rubric/{RUBRIC_VERSION}/`. Do not hardcode them (`docs/dev/llm/model-design.md` > 4.1).
 - Define request and response models as Pydantic models in `src/schemas/`. These models are the contract in `interfaces.md` 3장.
+- Raise contract errors as `ApiError(code)` from `src/errors.py`. Do not build error bodies or status codes by hand (`docs/dev/specs/interfaces.md` > 3.10).
 
 ## 3. Rules
 
