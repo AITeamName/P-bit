@@ -1,6 +1,6 @@
 # 환경변수 목록 — 서비스별 `.env` 키와 GitHub Secrets
  
-> 담당: 클라우드(INFRA) · 최종 수정: 2026-12-05
+> 담당: 클라우드(INFRA) · 최종 수정: 2026-12-13
 > 출처: 백엔드 기술기획서 v1.1 3.2, LLM 모델 설계서 v1.0, 저장소의 `.env.example` 파일들
  
 ## 0. 비밀값 규칙 (꼭 지킬 것)
@@ -57,6 +57,7 @@
 | `LLM_TIMEOUT_ANSWER_SEC` | 📝 | | FastAPI → LLM 타임아웃(초): Before/After 답변 생성·이유 요약 (경량 모델) | `20` |
 | `LLM_MAX_RETRY` | 📝 | | FastAPI 내부 LLM 재시도 횟수 | `2` |
 | `LOG_LEVEL` | 📝 | | 로그 레벨 | `INFO` |
+| `API_DOCS_ENABLED` | 📝 | | API 문서 경로(`/docs`·`/redoc`·`/openapi.json`)를 토큰 없이 연다. 로컬에서만 `true`, 배포 환경에는 넣지 않는다 | `false` |
  
 > 서버 포트는 **8001**이고, 루브릭 YAML은 이미지에 포함되므로 환경변수가 아니다.
 > 

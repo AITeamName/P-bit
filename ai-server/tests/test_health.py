@@ -2,14 +2,10 @@
 
 from fastapi.testclient import TestClient
 
-from src.main import app
 
-client = TestClient(app)
-
-
-def test_health_returns_ok_without_internal_token() -> None:
+def test_health_returns_ok_without_internal_token(anon_client: TestClient) -> None:
     # X-Internal-Token 등 헤더 없이 호출한다
-    response = client.get("/health")
+    response = anon_client.get("/health")
 
     assert response.status_code == 200
     assert response.json() == {"status": "ok"}
