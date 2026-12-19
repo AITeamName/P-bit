@@ -35,7 +35,14 @@ export default function TermsPage() {
     let active = true
     getTerms()
       .then((terms) => {
-        if (active) setState({ status: 'done', terms })
+        if (!active) return
+        // 빈 목록이면 동의할 항목이 없어 진행할 수 없으므로 오류로 처리 (예: 새 약관 시행일을 미래로 잘못 넣은 경우)
+        if (terms.length === 0) {
+          console.error('시행 중인 약관이 없어 기본 오류 문구를 보여 줍니다')
+          setState({ status: 'error', message: t('error.fallback') })
+          return
+        }
+        setState({ status: 'done', terms })
       })
       .catch((error: unknown) => {
         if (active) setState({ status: 'error', message: getUserMessage(error, t('error.fallback')) })
