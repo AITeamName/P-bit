@@ -85,7 +85,8 @@ export default function TermsModal({ term, onCancel, onAgree }: TermsModalProps)
         <Button size="m" className="terms-modal-cancel" onClick={onCancel}>
           <Text id="terms.cancel" />
         </Button>
-        <Button size="m" onClick={onAgree}>
+        {/* 전문을 불러와 보여 준 뒤에만 동의 가능 (불러오는 중·실패면 내용을 본 적이 없으므로 비활성) */}
+        <Button size="m" disabled={state.status !== 'done'} onClick={onAgree}>
           <Text id="terms.agree" />
         </Button>
       </div>
