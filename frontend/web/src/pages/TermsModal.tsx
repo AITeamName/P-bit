@@ -53,6 +53,8 @@ export default function TermsModal({ term, onCancel, onAgree }: TermsModalProps)
         e.preventDefault()
         onCancel()
       }}
+      // 브라우저가 cancel 없이 직접 닫은 경우에도 부모의 열린 약관 값을 비움 (남아 있으면 같은 약관을 다시 열 수 없음)
+      onClose={onCancel}
     >
       <div className="terms-modal-header">
         <h2 id="terms-modal-title" className="terms-modal-title">
