@@ -2,6 +2,7 @@
 import { Route, Routes } from 'react-router' // Routes: 표 전체, Route: 표의 한 줄
 import ProtectedRoute from './ProtectedRoute.tsx' // 로그인해야 볼 수 있게 지키는 문지기
 import LoginPage from '../pages/LoginPage.tsx'
+import TermsPage from '../pages/TermsPage.tsx'
 
 // 아직 없는 화면 자리용 빈 부품 (아무것도 그리지 않음)
 const Empty = () => null
@@ -11,8 +12,8 @@ export default function AppRoutes() {
     // 현재 주소와 맞는 한 줄만 표시, 표에 없는 주소(예: /)는 빈 화면
     <Routes>
       <Route path="/login" element={<LoginPage />} />
-      {/* 약관 동의 화면 (아직 없음) */}
-      <Route path="/join/terms" element={<Empty />} />
+      {/* 약관 동의 화면 (Google 가입이면 주소에 signupToken) */}
+      <Route path="/join/terms" element={<TermsPage />} />
       {/* 회원가입 화면 (아직 없음) */}
       <Route path="/join" element={<Empty />} />
       {/* Google 신규 가입 화면 (아직 없음) */}

@@ -9,5 +9,15 @@
   "login.google": "",
   "login.noAccount": "",
   "login.signup": "",
+  "terms.title": "",
+  "terms.subtitle": "",
+  "terms.agreeAll": "",
+  "terms.required": "",
+  "terms.optional": "",
+  "terms.detail": "",
+  "terms.next": "",
+  "terms.modalTitle": "",
+  "terms.cancel": "",
+  "terms.agree": "",
   "error.fallback": ""
 }

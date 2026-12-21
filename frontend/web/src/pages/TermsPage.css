@@ -1,0 +1,204 @@
+/* 약관 동의 화면과 자세히보기 모달 (공통 부품 모양은 components.css) */
+
+/* 화면 전체: 위에 머리말, 아래 남은 공간에 약관 폼 */
+.terms-page {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  background: var(--gray-100);
+}
+/* 머리말 아래 남은 공간, 폼을 가운데 배치 (시안: 아래 여백 96px만큼 위로 올라간 위치) */
+.terms-main {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding-bottom: 96px;
+}
+/* 폼 전체: 위쪽(제목 + 약관 목록)과 [다음으로] 버튼 사이 48px */
+.terms-form {
+  display: flex;
+  flex-direction: column;
+  gap: 48px;
+  width: 480px;
+  max-width: 100%;
+}
+.terms-top { /* 제목 묶음 + 약관 목록 */
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
+}
+.terms-heading { /* 제목 + 안내 문구 */
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.terms-title {
+  margin: 0;
+  font: 700 32px/44px var(--font-sans);
+  color: var(--gray-900);
+}
+.terms-subtitle {
+  margin: 0;
+  font: 500 14px/22px var(--font-sans);
+  color: var(--gray-600);
+}
+/* 목록 불러오는 중·실패 자리 */
+.terms-status {
+  display: flex;
+  justify-content: center;
+  margin: 0;
+  font: 500 14px/22px var(--font-sans);
+}
+.terms-error { color: var(--error-text); }
+
+/* 체크박스 24px을 48px 칸 가운데에 배치 */
+.terms-check {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+}
+/* 전체 약관 동의 줄: 아래 구분선 */
+.terms-all {
+  display: flex;
+  align-items: center;
+  padding: 24px 0; /* 바깥 16px + 안쪽 8px */
+  border-bottom: 1px solid var(--gray-400);
+  cursor: pointer;
+}
+.terms-all-label {
+  font: 700 20px/28px var(--font-sans);
+  color: var(--gray-800);
+}
+/* 항목 목록 */
+.terms-list {
+  margin: 0;
+  padding: 8px 0;
+  list-style: none;
+}
+.terms-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 0;
+}
+.terms-item-label { /* 체크박스 + "(필수) 이용약관", 글자를 눌러도 체크 */
+  display: flex;
+  flex: 1;
+  align-items: center;
+  min-width: 0;
+  cursor: pointer;
+}
+.terms-item-text {
+  font: 500 16px/22px var(--font-sans);
+  color: var(--gray-800);
+}
+/* 자세히보기 [ > ] 버튼: 48px 칸 가운데에 화살표 */
+.terms-detail {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  cursor: pointer;
+}
+.terms-next { /* [다음으로] 버튼을 폼 폭만큼 확장 */
+  width: 100%;
+}
+
+/* ===== 자세히보기 모달 (WEB-JOIN-01-E) ===== */
+/* 화면 가운데, 뒤쪽은 어둡게 하지 않음 (시안: 그림자만 있는 카드) */
+.terms-modal {
+  box-sizing: border-box;
+  flex-direction: column;
+  width: 860px;
+  max-width: calc(100vw - 32px);
+  max-height: calc(100vh - 64px);
+  padding: 0;
+  border: 0;
+  border-radius: 24px;
+  background: var(--gray-100);
+  box-shadow: 0 5px 16px 0 #0f0f0f0d;
+  color: var(--gray-800);
+}
+.terms-modal[open] { display: flex; } /* 열렸을 때만 표시 (닫힌 dialog는 브라우저가 숨김) */
+.terms-modal::backdrop { background: transparent; }
+.terms-modal-header {
+  padding: 40px 40px 24px;
+}
+.terms-modal-title {
+  margin: 0;
+  font: 700 24px/32px var(--font-sans);
+  color: var(--gray-800);
+}
+/* 본문: 내용이 길면 이 영역만 스크롤 (스크롤바 색은 시안 background/scroll #d8d7d5) */
+.terms-modal-body {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 16px;
+  min-height: 0;
+  margin: 16px 40px;
+  padding-right: 16px; /* 글자와 스크롤바 사이 */
+  overflow-y: auto;
+  scrollbar-color: #d8d7d5 transparent;
+  scrollbar-width: thin;
+}
+.terms-modal-term { /* "이용약관 (필수)" */
+  margin: 0;
+  font: 700 20px/28px var(--font-sans);
+  color: var(--gray-800);
+}
+.terms-modal-status {
+  display: flex;
+  justify-content: center;
+  margin: 0;
+  font: 500 14px/22px var(--font-sans);
+}
+.terms-modal-error { color: var(--error-text); }
+/* 약관 전문(마크다운): 조항 제목은 보라색, 본문은 회색 */
+.terms-content {
+  font: 500 14px/22px var(--font-sans);
+  color: var(--gray-700);
+}
+.terms-content h1,
+.terms-content h2,
+.terms-content h3,
+.terms-content h4 {
+  margin: 24px 0 8px;
+  font: 600 18px/26px var(--font-sans);
+  color: var(--purple-500);
+}
+.terms-content > :first-child { margin-top: 0; }
+.terms-content p,
+.terms-content ul,
+.terms-content ol {
+  margin: 0 0 8px;
+}
+.terms-content ul,
+.terms-content ol {
+  padding-left: 20px;
+}
+.terms-content > :last-child { margin-bottom: 0; }
+/* 아래 버튼 두 개를 같은 폭으로 */
+.terms-modal-footer {
+  display: flex;
+  gap: 16px;
+  padding: 32px 40px 40px;
+}
+.terms-modal-footer .btn {
+  flex: 1;
+}
+/* [취소]: 회색 바탕 (시안 button_m 회색) */
+.terms-modal-cancel.btn-solid {
+  background: var(--gray-200);
+  color: var(--gray-600);
+}
