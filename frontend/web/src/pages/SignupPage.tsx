@@ -40,7 +40,7 @@ function readAgreedState(state: unknown): TermsAgreedState | null {
 export default function SignupPage() {
   const location = useLocation()
   const navigate = useNavigate()
-  const { signIn } = useAuth()
+  const { status, signIn } = useAuth() // status: 앱 시작 시 로그인 확인 상태 (확인이 끝나기 전에 가입하면 시작 확인 결과가 새 세션을 덮어씀)
   const agreed = readAgreedState(location.state)
 
   const [values, setValues] = useState<Record<FieldName, string>>({ email: '', nickname: '', password: '', passwordConfirm: '' })
@@ -140,7 +140,7 @@ export default function SignupPage() {
 
   async function handleSubmit(e: SubmitEvent<HTMLFormElement>) {
     e.preventDefault()
-    if (!allValid || submitting || !agreed) return
+    if (!allValid || submitting || !agreed || status === 'loading') return
     setSubmitting(true)
     setFormError(null)
     try {
@@ -237,7 +237,7 @@ export default function SignupPage() {
               </p>
             )}
             {/* 모든 칸이 유효할 때만 누를 수 있음, 요청 중에는 스피너를 보여 주고 다시 누를 수 없음 */}
-            <Button type="submit" className="signup-submit" disabled={!allValid} loading={submitting}>
+            <Button type="submit" className="signup-submit" disabled={!allValid} loading={submitting || status === 'loading'}>
               <Text id="signup.submit" />
             </Button>
           </div>
