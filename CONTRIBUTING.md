@@ -1,6 +1,6 @@
 # CONTRIBUTING
 
-> **최종 수정일:** 2026-12-11
+> **최종 수정일:** 2026-12-21
 > **기준 브랜치:** `develop` (기본 브랜치), `main` (배포/릴리즈)
 
 ---
@@ -329,6 +329,7 @@ Stack 후속 → 선행 브랜치 ✅ (선행 PR 머지 후 develop으로 변경
     - `ci-result` 체크 통과
     - 승인 2명 이상
     - `.github/CODEOWNERS`에 등록된 경로를 바꿨다면 그 경로 소유자의 승인
+        - 소유자 본인이 자기 소유 경로를 바꾼 PR은 소유자 확인을 채운 것으로 봅니다. GitHub는 작성자의 자기 승인을 허용하지 않으므로, 나머지 조건(`ci-result` 통과, 승인 2명)을 채운 뒤 관리자 권한으로 머지합니다.
 - PR 생성·Ready 전환·머지와 CI 실패는 Discord로 알림이 갑니다 (`.github/workflows/discord-notification.yml`). PR 본문에 CI 결과를 따로 적지 않습니다.
     - base가 `develop`·`main`이 아닌 Stack PR은 CI·알림 대상이 아닙니다.
     - Draft PR은 만들 때 알림이 가지 않고, Ready로 전환할 때 리뷰 요청 알림이 한 번 갑니다. 이후 push 때는 다시 가지 않습니다.
