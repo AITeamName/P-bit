@@ -1,6 +1,7 @@
 # 파트별 소유
 /backend/                           @presentk0
 /frontend/                          @presentk0
+/frontend/**/*.css                  @hyijin122-a11y
 /ai-server/                         @r1nn-dev
 /docs/dev/llm/                      @r1nn-dev
 /docker-compose.yml                 @seonkim1022
