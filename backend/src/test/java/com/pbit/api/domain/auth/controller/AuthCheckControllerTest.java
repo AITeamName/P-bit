@@ -117,8 +117,8 @@ class AuthCheckControllerTest {
 	}
 
 	@Test
-	void 닉네임_길이가_2에서_10자를_벗어나면_400_VALIDATION_ERROR() throws Exception {
-		for (String invalid : new String[] {"도", "열한글자닉네임입니다요", " 도현", "도현 "}) {
+	void 닉네임_길이가_2에서_20자를_벗어나면_400_VALIDATION_ERROR() throws Exception {
+		for (String invalid : new String[] {"도", "가".repeat(21), " 도현", "도현 "}) {
 			mockMvc.perform(get("/api/v1/auth/check-nickname").param("nickname", invalid))
 					.andExpect(status().isBadRequest())
 					.andExpect(jsonPath("$.error.code").value("VALIDATION_ERROR"))
@@ -127,8 +127,8 @@ class AuthCheckControllerTest {
 	}
 
 	@Test
-	void 닉네임_경계값_2자와_10자는_통과한다() throws Exception {
-		for (String valid : new String[] {"도현", "열글자닉네임입니다"}) {
+	void 닉네임_경계값_2자와_20자는_통과한다() throws Exception {
+		for (String valid : new String[] {"도현", "가".repeat(20)}) {
 			mockMvc.perform(get("/api/v1/auth/check-nickname").param("nickname", valid))
 					.andExpect(status().isOk());
 		}

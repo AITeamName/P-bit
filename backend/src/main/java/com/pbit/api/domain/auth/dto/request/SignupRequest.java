@@ -27,7 +27,7 @@ public record SignupRequest(
 	@NotNull
 	String passwordConfirm,
 
-	@Schema(description = "2~10자, 앞뒤 공백 불가", example = "도현")
+	@Schema(description = "2~20자, 앞뒤 공백 불가", example = "도현")
 	@NotNull(message = UserRules.NICKNAME_MESSAGE)
 	@Size(min = UserRules.NICKNAME_MIN, max = UserRules.NICKNAME_MAX, message = UserRules.NICKNAME_MESSAGE)
 	@Pattern(regexp = UserRules.NICKNAME_PATTERN, message = UserRules.NICKNAME_MESSAGE)

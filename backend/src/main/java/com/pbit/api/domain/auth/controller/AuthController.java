@@ -91,7 +91,7 @@ public class AuthController {
 		content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
 	@GetMapping("/check-nickname")
 	public ResponseEntity<AvailabilityResponse> checkNickname(
-		@Parameter(description = "확인할 닉네임 (2~10자)", example = "도현")
+		@Parameter(description = "확인할 닉네임 (2~20자)", example = "도현")
 		@RequestParam @Size(min = UserRules.NICKNAME_MIN, max = UserRules.NICKNAME_MAX, message = UserRules.NICKNAME_MESSAGE)
 		@Pattern(regexp = UserRules.NICKNAME_PATTERN, message = UserRules.NICKNAME_MESSAGE) String nickname
 	) {
