@@ -186,7 +186,7 @@ erDiagram
 | id | UUID | PK | N | gen_random_uuid() | 회원 ID (Java가 생성) |
 | email | VARCHAR(255) | UNIQUE | N | | 이메일 (탈퇴 시 마스킹) |
 | password_hash | VARCHAR(100) | | Y | | BCrypt. GOOGLE 가입자 NULL |
-| nickname | VARCHAR(20) | UNIQUE | N | | 2~10자 |
+| nickname | VARCHAR(20) | UNIQUE | N | | 2~20자 |
 | provider | VARCHAR(10) | CHECK | N | 'LOCAL' | LOCAL / GOOGLE |
 | provider_id | VARCHAR(100) | | Y | | Google sub |
 | domain | VARCHAR(20) | CHECK | Y | | MARKETING / STUDY / CODING / CREATIVE / ETC |
@@ -418,3 +418,4 @@ erDiagram
 | --- | --- | --- |
 | 2026-11-23 | 노션 DB ERD 명세를 저장소로 이전. DDL은 `V1__init.sql` 링크로 대체 (KAN-81) | 백엔드(BE) |
 | 2026-12-08 | 세션 계열 5개 테이블 엔티티 매핑 반영 (KAN-89) | 백엔드(BE) |
+| 2026-12-21 | `users.nickname` 길이 규칙을 시안에 맞춰 2~20자로 변경, 컬럼(`VARCHAR(20)`)은 그대로 (KAN-111) | 백엔드(BE) |

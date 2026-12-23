@@ -9,5 +9,15 @@
   "login.google": "Google로 계속",
   "login.noAccount": "계정이 없으신가요?",
   "login.signup": "회원가입",
+  "terms.title": "P-bit 이용약관 동의",
+  "terms.subtitle": "P-bit 서비스 이용을 위해 정보 제공에 동의해주세요.",
+  "terms.agreeAll": "전체 약관 동의",
+  "terms.required": "(필수)",
+  "terms.optional": "(선택)",
+  "terms.detail": "자세히보기",
+  "terms.next": "다음으로",
+  "terms.modalTitle": "이용약관",
+  "terms.cancel": "취소",
+  "terms.agree": "동의",
   "error.fallback": "잠시 후 다시 시도해주세요."
 }
