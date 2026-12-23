@@ -18,7 +18,7 @@ public record OAuthSignupRequest(
 	@Schema(description = "/join/nickname 주소의 signupToken (10분, 1회용)")
 	@NotBlank(message = "signupToken이 필요해요") String signupToken,
 
-	@Schema(description = "2~10자, 앞뒤 공백 불가", example = "도현")
+	@Schema(description = "2~20자, 앞뒤 공백 불가", example = "도현")
 	@NotNull(message = UserRules.NICKNAME_MESSAGE)
 	@Size(min = UserRules.NICKNAME_MIN, max = UserRules.NICKNAME_MAX, message = UserRules.NICKNAME_MESSAGE)
 	@Pattern(regexp = UserRules.NICKNAME_PATTERN, message = UserRules.NICKNAME_MESSAGE)
