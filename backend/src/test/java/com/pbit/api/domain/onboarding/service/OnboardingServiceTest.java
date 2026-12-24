@@ -29,6 +29,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
 import com.pbit.api.domain.onboarding.dto.request.OnboardingStartRequest;
 import com.pbit.api.domain.session.entity.CoachingMode;
+import com.pbit.api.domain.session.entity.CoachingSession;
 import com.pbit.api.domain.session.service.CoachingSessionService;
 import com.pbit.api.domain.user.entity.Domain;
 import com.pbit.api.domain.user.entity.SelfReportedLevel;
@@ -207,6 +208,20 @@ class OnboardingServiceTest {
 				new TaskResponse.Task(" ", "상황 문구"), // taskId 빈 값
 				new TaskResponse.Task("a".repeat(65), "상황 문구"), // taskId 65자 (task_id VARCHAR(64))
 				new TaskResponse.Task("fixed_marketing_001", " ")); // situation 빈 값
+	}
+
+	@Test
+	void 세션을_읽은_뒤_다른_요청이_세션을_바꿨으면_덮어쓰지_않고_409() {
+		UUID first = start(Domain.MARKETING, SelfReportedLevel.BEGINNER).response().sessionId();
+		// 이 요청이 세션을 읽어 둔 뒤, 다른 요청(진단 API)이 같은 세션을 바꾼 상황
+		entityManager.find(CoachingSession.class, first);
+		jdbcTemplate.update("UPDATE coaching_sessions SET version = version + 1 WHERE id = ?", first);
+
+		assertThatThrownBy(() -> onboardingService.start(userId,
+				new OnboardingStartRequest(Domain.CODING, SelfReportedLevel.BEGINNER)))
+				.isInstanceOfSatisfying(BusinessException.class,
+						e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.SESSION_STATE_INVALID));
+		assertThat(sessionStatuses()).containsExactly("IN_PROGRESS");
 	}
 
 	@Test
