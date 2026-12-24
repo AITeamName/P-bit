@@ -24,6 +24,7 @@ import com.pbit.api.domain.auth.service.SignupResult;
 import com.pbit.api.domain.auth.service.SignupService;
 import com.pbit.api.domain.auth.service.TokenRefreshResult;
 import com.pbit.api.domain.auth.service.TokenRefreshService;
+import com.pbit.api.domain.user.validation.Nickname;
 import com.pbit.api.domain.user.validation.UserRules;
 import com.pbit.api.global.auth.RefreshTokenCookieFactory;
 import com.pbit.api.global.error.ErrorResponse;
@@ -87,13 +88,13 @@ public class AuthController {
 	@Operation(summary = "닉네임 중복 확인", description = "회원가입 닉네임 실시간 검사 (WEB-JOIN-02-E, 02B)")
 	@SecurityRequirements
 	@ApiResponse(responseCode = "200", description = "확인 결과")
-	@ApiResponse(responseCode = "400", description = "VALIDATION_ERROR 길이 위반·앞뒤 공백",
+	@ApiResponse(responseCode = "400", description = "VALIDATION_ERROR 길이 위반·앞뒤 공백·보이지 않는 문자",
 		content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
 	@GetMapping("/check-nickname")
 	public ResponseEntity<AvailabilityResponse> checkNickname(
-		@Parameter(description = "확인할 닉네임 (2~20자)", example = "도현")
-		@RequestParam @Size(min = UserRules.NICKNAME_MIN, max = UserRules.NICKNAME_MAX, message = UserRules.NICKNAME_MESSAGE)
-		@Pattern(regexp = UserRules.NICKNAME_PATTERN, message = UserRules.NICKNAME_MESSAGE) String nickname
+		@Parameter(description = "확인할 닉네임. " + UserRules.NICKNAME_DESCRIPTION, example = "도현",
+			schema = @Schema(minLength = UserRules.NICKNAME_MIN, maxLength = UserRules.NICKNAME_MAX))
+		@RequestParam @Nickname String nickname
 	) {
 		return ResponseEntity.ok(new AvailabilityResponse(signupService.isNicknameAvailable(nickname)));
 	}

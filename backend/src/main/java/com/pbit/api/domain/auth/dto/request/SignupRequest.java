@@ -4,6 +4,7 @@ import java.util.List;
 
 import com.pbit.api.domain.auth.validation.UniqueTermCodes;
 import com.pbit.api.domain.term.entity.TermCode;
+import com.pbit.api.domain.user.validation.Nickname;
 import com.pbit.api.domain.user.validation.UserRules;
 
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -27,10 +28,9 @@ public record SignupRequest(
 	@NotNull
 	String passwordConfirm,
 
-	@Schema(description = "2~20자, 앞뒤 공백 불가", example = "도현")
-	@NotNull(message = UserRules.NICKNAME_MESSAGE)
-	@Size(min = UserRules.NICKNAME_MIN, max = UserRules.NICKNAME_MAX, message = UserRules.NICKNAME_MESSAGE)
-	@Pattern(regexp = UserRules.NICKNAME_PATTERN, message = UserRules.NICKNAME_MESSAGE)
+	@Schema(description = UserRules.NICKNAME_DESCRIPTION, example = "도현",
+		minLength = UserRules.NICKNAME_MIN, maxLength = UserRules.NICKNAME_MAX)
+	@NotNull(message = UserRules.NICKNAME_MESSAGE) @Nickname
 	String nickname,
 
 	@Schema(description = "약관 동의 목록. 빠진 약관은 미동의로 처리하고, 같은 termCode가 두 번 오면 거부한다")
