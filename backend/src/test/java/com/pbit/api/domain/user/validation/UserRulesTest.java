@@ -2,8 +2,10 @@ package com.pbit.api.domain.user.validation;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.text.Normalizer;
 import java.util.regex.Pattern;
 
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
@@ -23,6 +25,37 @@ class UserRulesTest {
 	@ValueSource(strings = {"도현", "도 현", "Do Hyun"})
 	void 닉네임_가운데_공백은_허용한다(String nickname) {
 		assertThat(matches(UserRules.NICKNAME_PATTERN, nickname)).isTrue();
+	}
+
+	@Test
+	void 자모가_나뉜_닉네임은_완성된_글자로_합친다() {
+		String decomposed = Normalizer.normalize("도현", Normalizer.Form.NFD);
+
+		assertThat(decomposed).isNotEqualTo("도현");
+		assertThat(UserRules.normalizeNickname(decomposed)).isEqualTo("도현");
+	}
+
+	@Test
+	void 자모가_나뉜_닉네임도_합친_글자_수로_센다() {
+		assertThat(UserRules.isValidNickname(Normalizer.normalize("현".repeat(20), Normalizer.Form.NFD))).isTrue();
+		assertThat(UserRules.isValidNickname(Normalizer.normalize("현".repeat(21), Normalizer.Form.NFD))).isFalse();
+		// 합치면 1자
+		assertThat(UserRules.isValidNickname(Normalizer.normalize("현", Normalizer.Form.NFD))).isFalse();
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = {"\u200B도현", "도\u200B현", "도현\u200B", "\uFEFF도현", "도\uFEFF현", "도현\uFEFF",
+		"도\u0000현", "도\t현", "도현\n"})
+	void 보이지_않는_서식_제어_문자가_있으면_거부한다(String nickname) {
+		assertThat(UserRules.isValidNickname(nickname)).isFalse();
+	}
+
+	@Test
+	void 이모지_하나는_1자로_센다() {
+		assertThat(UserRules.isValidNickname("😀")).isFalse();
+		assertThat(UserRules.isValidNickname("😀".repeat(2))).isTrue();
+		assertThat(UserRules.isValidNickname("😀".repeat(20))).isTrue();
+		assertThat(UserRules.isValidNickname("😀".repeat(21))).isFalse();
 	}
 
 	@ParameterizedTest

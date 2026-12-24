@@ -5,6 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.BDDMockito.willReturn;
 
+import java.text.Normalizer;
 import java.time.Clock;
 import java.time.ZoneOffset;
 import java.util.List;
@@ -146,6 +147,27 @@ class SignupServiceTest {
 		signupService.signup(request("dohyun@example.com", "도현", true, true, false));
 
 		assertError(request("other@example.com", "도현", true, true, false), ErrorCode.NICKNAME_DUPLICATED);
+	}
+
+	@Test
+	void 자모가_나뉜_닉네임은_합쳐서_저장하고_같은_닉네임이면_NICKNAME_DUPLICATED() {
+		String decomposed = Normalizer.normalize("도현", Normalizer.Form.NFD);
+		UUID userId = signupService.signup(request("dohyun@example.com", decomposed, true, true, false)).userId();
+
+		assertThat(jdbcTemplate.queryForObject("SELECT nickname FROM users WHERE id = ?", String.class, userId))
+				.isEqualTo("도현");
+		assertError(request("other@example.com", "도현", true, true, false), ErrorCode.NICKNAME_DUPLICATED);
+		assertError(request("other@example.com", decomposed, true, true, false), ErrorCode.NICKNAME_DUPLICATED);
+	}
+
+	@Test
+	void 이모지_20자_닉네임도_DB에_저장된다() {
+		String nickname = "😀".repeat(20);
+
+		UUID userId = signupService.signup(request("dohyun@example.com", nickname, true, true, false)).userId();
+
+		assertThat(jdbcTemplate.queryForObject("SELECT nickname FROM users WHERE id = ?", String.class, userId))
+				.isEqualTo(nickname);
 	}
 
 	@Test

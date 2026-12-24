@@ -5,6 +5,8 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.text.Normalizer;
+
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -117,8 +119,17 @@ class AuthCheckControllerTest {
 	}
 
 	@Test
+	void 자모가_나뉜_닉네임도_합친_글자로_중복을_확인한다() throws Exception {
+		given(userRepository.existsByNickname("도현")).willReturn(true);
+
+		mockMvc.perform(get("/api/v1/auth/check-nickname").param("nickname", Normalizer.normalize("도현", Normalizer.Form.NFD)))
+				.andExpect(status().isOk())
+				.andExpect(jsonPath("$.available").value(false));
+	}
+
+	@Test
 	void 닉네임_길이가_2에서_20자를_벗어나면_400_VALIDATION_ERROR() throws Exception {
-		for (String invalid : new String[] {"도", "가".repeat(21), " 도현", "도현 "}) {
+		for (String invalid : new String[] {"도", "가".repeat(21), " 도현", "도현 ", "\u200B도현", "\uFEFF도현"}) {
 			mockMvc.perform(get("/api/v1/auth/check-nickname").param("nickname", invalid))
 					.andExpect(status().isBadRequest())
 					.andExpect(jsonPath("$.error.code").value("VALIDATION_ERROR"))
