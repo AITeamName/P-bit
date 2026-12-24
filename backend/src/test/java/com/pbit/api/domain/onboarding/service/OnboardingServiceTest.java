@@ -12,9 +12,12 @@ import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Stream;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
@@ -185,16 +188,25 @@ class OnboardingServiceTest {
 		verify(aiClient, never()).getTask(any());
 	}
 
-	@Test
-	void AI_서버가_과제를_주지_않으면_INTERNAL_ERROR이고_아무것도_저장하지_않는다() {
+	@ParameterizedTest
+	@MethodSource("invalidTasks")
+	void AI_서버_과제가_계약과_다르면_INTERNAL_ERROR이고_아무것도_저장하지_않는다(TaskResponse.Task invalid) {
 		given(aiClient.getTask(AiEnums.Domain.MARKETING)).willReturn(
-				new TaskResponse(new TaskResponse.Meta("req-1", "v1.0"), AiEnums.Domain.MARKETING, null));
+				new TaskResponse(new TaskResponse.Meta("req-1", "v1.0"), AiEnums.Domain.MARKETING, invalid));
 
 		assertThatThrownBy(() -> start(Domain.MARKETING, SelfReportedLevel.BEGINNER))
 				.isInstanceOfSatisfying(BusinessException.class,
 						e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.INTERNAL_ERROR));
 		assertThat(sessionStatuses()).isEmpty();
 		assertThat(jdbcTemplate.queryForObject("SELECT domain FROM users WHERE id = ?", String.class, userId)).isNull();
+	}
+
+	static Stream<TaskResponse.Task> invalidTasks() {
+		return Stream.of(
+				null, // task 없음
+				new TaskResponse.Task(" ", "상황 문구"), // taskId 빈 값
+				new TaskResponse.Task("a".repeat(65), "상황 문구"), // taskId 65자 (task_id VARCHAR(64))
+				new TaskResponse.Task("fixed_marketing_001", " ")); // situation 빈 값
 	}
 
 	@Test
