@@ -2,6 +2,7 @@
 import { Navigate, Route, Routes } from 'react-router' // Navigate: 다른 주소로 보내기, Routes: 표 전체, Route: 표의 한 줄
 import ProtectedRoute from './ProtectedRoute.tsx' // 로그인해야 볼 수 있게 지키는 문지기
 import LoginPage from '../pages/LoginPage.tsx'
+import SignupPage from '../pages/SignupPage.tsx'
 import TermsPage from '../pages/TermsPage.tsx'
 
 // 아직 없는 화면 자리용 빈 부품 (아무것도 그리지 않음)
@@ -16,8 +17,8 @@ export default function AppRoutes() {
       <Route path="/login" element={<LoginPage />} />
       {/* 약관 동의 화면 (Google 가입이면 주소에 signupToken) */}
       <Route path="/join/terms" element={<TermsPage />} />
-      {/* 회원가입 화면 (아직 없음) */}
-      <Route path="/join" element={<Empty />} />
+      {/* 회원가입 화면 (약관 화면이 넘긴 동의 결과가 없으면 약관 화면으로) */}
+      <Route path="/join" element={<SignupPage />} />
       {/* Google 신규 가입 화면 (아직 없음) */}
       <Route path="/join/nickname" element={<Empty />} />
       {/* Google 로그인 후 돌아오는 주소 (아직 없음) */}

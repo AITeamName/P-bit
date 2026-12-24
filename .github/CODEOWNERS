@@ -1,6 +1,7 @@
 # 파트별 소유
 /backend/                           @presentk0
-/frontend/                          @qkdnf-pixel
+/frontend/                          @presentk0
+/frontend/**/*.css                  @hyijin122-a11y
 /ai-server/                         @r1nn-dev
 /docs/dev/llm/                      @r1nn-dev
 /docker-compose.yml                 @seonkim1022
@@ -17,7 +18,7 @@
 /docs/dev/ai/                       @r1nn-dev
 
 # 파트 간 계약
-/docs/dev/specs/api.md              @presentk0 @qkdnf-pixel
+/docs/dev/specs/api.md              @presentk0
 /docs/dev/specs/erd.md              @presentk0
 /ai-server/prompts/                 @r1nn-dev @presentk0
 /docs/dev/specs/interfaces.md       @presentk0 @r1nn-dev
