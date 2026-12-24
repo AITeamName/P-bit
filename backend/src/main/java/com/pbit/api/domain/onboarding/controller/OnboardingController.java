@@ -40,7 +40,7 @@ public class OnboardingController {
 		content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
 	@ApiResponse(responseCode = "401", description = "TOKEN_EXPIRED 토큰 만료 / TOKEN_INVALID 토큰 없음·위조·탈퇴 회원",
 		content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
-	@ApiResponse(responseCode = "409", description = "ONBOARDING_ALREADY_COMPLETED 이미 온보딩을 마친 회원",
+	@ApiResponse(responseCode = "409", description = "ONBOARDING_ALREADY_COMPLETED 이미 온보딩을 마친 회원 / SESSION_STATE_INVALID 진행 중이던 세션이 다른 요청으로 바뀜",
 		content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
 	@ApiResponse(responseCode = "429", description = "AI_RATE_LIMITED AI 서버 사용량 한도 초과 (Retry-After 헤더)",
 		content = @Content(schema = @Schema(implementation = ErrorResponse.class)))

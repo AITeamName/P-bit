@@ -2,6 +2,7 @@ package com.pbit.api.domain.onboarding.service;
 
 import java.util.UUID;
 
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -45,10 +46,17 @@ public class OnboardingService {
 
 		// 3. 저장 (짧은 트랜잭션). 회원 행을 먼저 잠가서 같은 회원의 동시 요청이 세션을 두 개 만들지 않게 한다.
 		//    잠근 뒤 완료 여부를 다시 확인하므로, 1과 3 사이에 온보딩이 끝났어도 409가 난다
-		OnboardingSessionResult session = transactionTemplate.execute(status -> {
-			userService.chooseOnboardingProfile(userId, domain, request.selfReportedLevel());
-			return coachingSessionService.startOnboarding(userId, domain, task.taskId());
-		});
+		//    진행 중이던 세션을 다른 요청(진단 API)이 그 사이 바꿨으면 덮어쓰지 않고 409로 돌려보낸다
+		OnboardingSessionResult session;
+		try {
+			session = transactionTemplate.execute(status -> {
+				userService.chooseOnboardingProfile(userId, domain, request.selfReportedLevel());
+				return coachingSessionService.startOnboarding(userId, domain, task.taskId());
+			});
+		} catch (OptimisticLockingFailureException e) {
+			log.warn("Onboarding session changed concurrently: userId={}", userId);
+			throw new BusinessException(ErrorCode.SESSION_STATE_INVALID);
+		}
 
 		return new OnboardingStartResult(OnboardingStartResponse.of(session.sessionId(), domain, task), session.resumed());
 	}
