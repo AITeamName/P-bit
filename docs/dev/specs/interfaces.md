@@ -608,7 +608,8 @@ flowchart TB
 | code | HTTP | 발생 조건 |
 | --- | --- | --- |
 | `UNAUTHORIZED` | 401 | `X-Internal-Token` 불일치 |
-| `UNSUPPORTED_DOMAIN` | 400 | `domain=etc` 또는 모르는 도메인 |
+| `VALIDATION_ERROR` | 400 | 모르는 `domain` 값 (3.8) |
+| `UNSUPPORTED_DOMAIN` | 400 | `domain=etc` |
 | `RUBRIC_NOT_LOADED` | 503 | 과제·루브릭 로드 전 또는 로드 실패 |
 
 ---
@@ -796,3 +797,4 @@ FastAPI ── 60초 안에 같은 키면 같은 응답 반환 (3.11)
 | 2026-12-02 | 3.2 `/health` 응답 본문(`{"status": "ok"}`) 정의 | LLM |
 | 2026-12-13 | 3.14 `GET /v1/tasks/{domain}` 응답 형식 BE 제안 추가(LLM 확인 전), 3.7 표 갱신, 9장 12번 추가 (KAN-91) | 백엔드 |
 | 2026-12-14 | 3.14 과제 필드를 Notion API 명세서에 맞춰 `situation` 하나로 변경 (`title`·`description` 삭제) (KAN-91) | 백엔드 |
+| 2026-12-24 | 3.14 에러 표에서 모르는 `domain`을 `VALIDATION_ERROR`로 분리 (KAN-91) | 백엔드 |
