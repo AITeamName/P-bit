@@ -1,0 +1,63 @@
+/* 회원가입 화면 배치 (입력창·버튼 모양은 components.css) */
+
+/* 화면 전체: 위에 머리말, 아래 남은 공간에 가입 폼 */
+.signup-page {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  background: var(--gray-100);
+}
+/* 머리말 아래 남은 공간, 폼을 가운데 배치 (시안: 아래 여백 96px만큼 위로 올라간 위치) */
+.signup-main {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding-bottom: 96px;
+}
+/* 폼 전체: 위쪽(제목 + 입력창)과 [가입하기] 사이 48px */
+.signup-form {
+  display: flex;
+  flex-direction: column;
+  gap: 48px;
+  width: 480px;
+  max-width: 100%;
+}
+.signup-top { /* 제목 묶음 + 입력창들 */
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
+}
+.signup-heading { /* 제목 + 안내 문구 */
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.signup-title {
+  margin: 0;
+  font: 700 32px/44px var(--font-sans);
+  color: var(--gray-900);
+}
+.signup-subtitle {
+  margin: 0;
+  font: 500 14px/22px var(--font-sans);
+  color: var(--gray-600);
+}
+.signup-fields { /* 이메일, 닉네임, 비밀번호, 비밀번호 확인 */
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.signup-actions { /* 칸이 없는 오류 문구 + [가입하기] */
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.signup-error {
+  margin: 0;
+  font: 500 12px/18px var(--font-sans);
+  color: var(--error-text);
+}
+.signup-submit { /* [가입하기]를 폼 폭만큼 확장 */
+  width: 100%;
+}
