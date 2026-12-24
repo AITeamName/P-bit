@@ -5,7 +5,7 @@ import com.pbit.api.infra.ai.dto.AiEnums.Domain;
 import tools.jackson.databind.PropertyNamingStrategies;
 import tools.jackson.databind.annotation.JsonNaming;
 
-// GET /v1/tasks/{domain} 응답 (interfaces.md 3.14, BE 제안 — LLM 확인 전). 형식이 바뀌면 이 DTO만 고친다
+// GET /v1/tasks/{domain} 응답 (interfaces.md 3.14). 형식이 바뀌면 이 DTO만 고친다
 @JsonNaming(PropertyNamingStrategies.SnakeCaseStrategy.class)
 public record TaskResponse(
 		Meta meta,

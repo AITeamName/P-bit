@@ -77,7 +77,7 @@ public class AiClient {
 		return post("/v1/ambiguity/check", request, null, AmbiguityCheckResponse.class);
 	}
 
-	// GET /v1/tasks/{domain} (3.14, BE 제안). 조회라 Idempotency-Key를 보내지 않는다. etc는 호출 전에 막는다
+	// GET /v1/tasks/{domain} (3.14). 조회라 Idempotency-Key를 보내지 않는다. etc는 호출 전에 막는다
 	public TaskResponse getTask(Domain domain) {
 		return call(HttpMethod.GET, "/v1/tasks/" + domain.value(), null, null, TaskResponse.class);
 	}
