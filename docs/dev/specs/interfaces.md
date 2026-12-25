@@ -1,6 +1,6 @@
 # 인터페이스 계약 — Spring Boot ↔ FastAPI
 
-> 담당: 백엔드 · LLM 파트 공동 — 양쪽 승인 후 확정 · 상태: 초안 · 작성일: 2026-11-14 · 최종 수정: 2026-12-14
+> 담당: 백엔드 · LLM 파트 공동 — 양쪽 승인 후 확정 · 상태: 초안 · 작성일: 2026-11-14 · 최종 수정: 2026-12-25
 > 관련 이슈: KAN-66 · KAN-43 · KAN-85 · KAN-86
 > 기준 문서: LLM 파트 기술 명세서 v1.0 · 백엔드 기술 기획서 v1.0
 
@@ -113,6 +113,8 @@ sequenceDiagram
 - ⑪ 순서 변경: v1.0 명세는 조립과 답변 2개를 병렬로 그렸으나, After 답변은 **조립이 끝난 After 프롬프트가 있어야** 만들 수 있다. 조립 → 재판정(통과) → 답변 2개 병렬 순서로 고쳤다. Before 답변만 조립과 병렬로 앞당길지는 구현 시 결정한다.
 - 이후 진단 단계(선호 선택 + 이유 입력)는 `POST /v1/summarize/reason`(LLM 1회)을 부른다.
 - 점검 모드는 라운드마다 `POST /v1/analyze` → `POST /v1/review/probe`를 반복하고, 사용자가 재작성한 프롬프트를 다시 `/v1/analyze`로 보낸다 (3.5).
+    - 점검은 Before/After 답변을 생성하지 않는다. 사용자가 추가로 다듬지 않기로 하면 재작성본을 저장하고 끝난다 (PRD 7장 ③, `docs/planning/mvp.md` > 3.4).
+    - Before/After 기록은 남긴다. `after_authored_by = user_rewritten`으로 원문·재작성본과 판정 결과를 저장하고, 답변·선호 값은 비워 둔다 (`erd.md` > 4.8).
 - 헤더 전파 규칙은 5장. Spring은 같은 요청을 다시 보낼 때 같은 `Idempotency-Key`를 쓴다.
 
 ---
@@ -125,7 +127,7 @@ sequenceDiagram
 | --- | --- | --- | --- |
 | `POST` | `/v1/analyze` | 형식 요소 판정 + 모호표현 검출 + 충족률 + 레벨 + 되묻기/결과 문장. **모든 모드의 공통 진입점** | 1 |
 | `POST` | `/v1/assemble/after` | 사용자가 고른 조건으로 After 조립 + 조립 후 재판정. `generate_answers: true`면 답변 2개까지 생성 | 2 (+답변 2) |
-| `POST` | `/v1/generate/answers` | Before/After 프롬프트에 대한 AI 답변 2개 병렬 생성 (점검·연습용) | 2 |
+| `POST` | `/v1/generate/answers` | Before/After 프롬프트에 대한 AI 답변 2개 병렬 생성 (연습(회고)용 + 진단 답변 재생성) | 2 |
 | `POST` | `/v1/review/probe` | 점검 모드 — 결손 요소를 질문 세트로 변환 | 0 |
 | `POST` | `/v1/practice/blank` | 연습 모드 — 결손 요소 기준 빈칸 문제 생성 / 채움값 부분 피드백 | 0~1 |
 | `POST` | `/v1/explain/hover` | span → 해설 문구 매핑 (템플릿) | 0 |
@@ -800,3 +802,4 @@ FastAPI ── 60초 안에 같은 키면 같은 응답 반환 (3.11)
 | 2026-12-14 | 3.14 과제 필드를 Notion API 명세서에 맞춰 `situation` 하나로 변경 (`title`·`description` 삭제) (KAN-91) | 백엔드 |
 | 2026-12-24 | 3.14 에러 표에서 모르는 `domain`을 `VALIDATION_ERROR`로 분리 (KAN-91) | 백엔드 |
 | 2026-12-24 | 3.14 LLM 확인 반영 (9장 12번 확정, 3.7 표 갱신) (KAN-91) | 백엔드 |
+| 2026-12-25 | 2.1 점검 모드는 Before/After 답변을 생성하지 않음(B/A 기록은 유지)을 명시, 3장 `/v1/generate/answers` 용도를 연습(회고)용 + 진단 답변 재생성으로 수정 (KAN-119) | 백엔드 |
