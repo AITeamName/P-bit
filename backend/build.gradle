@@ -46,4 +46,6 @@ dependencies {
 
 tasks.named('test') {
 	useJUnitPlatform()
+	// 테스트 컨텍스트마다 커넥션 풀이 따로 생긴다. 기본 10개면 DB 테스트 클래스가 늘수록 PostgreSQL 최대 연결 수(100)를 넘어 컨텍스트 로드가 실패한다
+	systemProperty 'spring.datasource.hikari.maximum-pool-size', '3'
 }

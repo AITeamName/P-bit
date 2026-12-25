@@ -105,6 +105,7 @@ erDiagram
     varchar language
     timestamptz started_at
     timestamptz completed_at
+    bigint version
   }
   prompt_events {
     bigint id PK
@@ -272,6 +273,7 @@ erDiagram
 | language | VARCHAR(5) | | N | 'ko' | |
 | started_at | TIMESTAMPTZ | | N | now() | |
 | completed_at | TIMESTAMPTZ | | Y | | |
+| version | BIGINT | | N | 0 | 낙관적 잠금 버전. 동시에 들어온 상태 변경이 서로 덮어쓰지 않게 한다 (`V3__add_coaching_session_version.sql`) |
 
 ### 4.7 `prompt_events` (단일 이벤트 로그)
 
@@ -419,3 +421,4 @@ erDiagram
 | 2026-11-23 | 노션 DB ERD 명세를 저장소로 이전. DDL은 `V1__init.sql` 링크로 대체 (KAN-81) | 백엔드(BE) |
 | 2026-12-08 | 세션 계열 5개 테이블 엔티티 매핑 반영 (KAN-89) | 백엔드(BE) |
 | 2026-12-21 | `users.nickname` 길이 규칙을 시안에 맞춰 2~20자로 변경, 컬럼(`VARCHAR(20)`)은 그대로 (KAN-111) | 백엔드(BE) |
+| 2026-12-24 | `coaching_sessions.version` 추가 (낙관적 잠금, KAN-91) | 백엔드(BE) |

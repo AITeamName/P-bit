@@ -6,6 +6,7 @@ import java.time.Duration;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
@@ -16,6 +17,7 @@ import org.springframework.web.client.RestClientException;
 import com.pbit.api.global.error.BusinessException;
 import com.pbit.api.global.error.ErrorCode;
 import com.pbit.api.infra.ai.config.AiProperties;
+import com.pbit.api.infra.ai.dto.AiEnums.Domain;
 import com.pbit.api.infra.ai.dto.request.AmbiguityCheckRequest;
 import com.pbit.api.infra.ai.dto.request.AnalyzeRequest;
 import com.pbit.api.infra.ai.dto.request.AssembleAfterRequest;
@@ -24,6 +26,7 @@ import com.pbit.api.infra.ai.dto.response.AmbiguityCheckResponse;
 import com.pbit.api.infra.ai.dto.response.AnalyzeResponse;
 import com.pbit.api.infra.ai.dto.response.AssembleAfterResponse;
 import com.pbit.api.infra.ai.dto.response.FallbackResponse;
+import com.pbit.api.infra.ai.dto.response.TaskResponse;
 
 import lombok.extern.slf4j.Slf4j;
 import tools.jackson.core.JacksonException;
@@ -74,13 +77,22 @@ public class AiClient {
 		return post("/v1/ambiguity/check", request, null, AmbiguityCheckResponse.class);
 	}
 
+	// GET /v1/tasks/{domain} (3.14). 조회라 Idempotency-Key를 보내지 않는다. etc는 호출 전에 막는다
+	public TaskResponse getTask(Domain domain) {
+		return call(HttpMethod.GET, "/v1/tasks/" + domain.value(), null, null, TaskResponse.class);
+	}
+
 	private <T> T post(String path, Object body, String idempotencyKey, Class<T> responseType) {
+		return call(HttpMethod.POST, path, body, idempotencyKey, responseType);
+	}
+
+	private <T> T call(HttpMethod method, String path, Object body, String idempotencyKey, Class<T> responseType) {
 		if (!properties.isConfigured()) {
 			log.error("AI server is not configured (AI_BASE_URL or AI_INTERNAL_TOKEN missing): path={}", path);
 			throw new BusinessException(ErrorCode.AI_UNAVAILABLE);
 		}
 		for (int attempt = 1; ; attempt++) {
-			Result<T> result = send(path, body, idempotencyKey, responseType);
+			Result<T> result = send(method, path, body, idempotencyKey, responseType);
 			boolean lastAttempt = attempt >= MAX_ATTEMPTS;
 			if (result.retryable() && !lastAttempt) {
 				log.warn("AI call failed, retrying once: path={}, reason={}", path, result.reason());
@@ -94,18 +106,20 @@ public class AiClient {
 		}
 	}
 
-	private <T> Result<T> send(String path, Object body, String idempotencyKey, Class<T> responseType) {
+	private <T> Result<T> send(HttpMethod method, String path, Object body, String idempotencyKey,
+			Class<T> responseType) {
 		try {
-			return aiRestClient.post()
+			RestClient.RequestBodySpec spec = aiRestClient.method(method)
 					.uri(path)
-					.contentType(MediaType.APPLICATION_JSON)
 					.headers(headers -> {
 						if (idempotencyKey != null) {
 							headers.set(IDEMPOTENCY_KEY_HEADER, idempotencyKey);
 						}
-					})
-					.body(body)
-					.exchange((request, response) -> {
+					});
+			if (body != null) {
+				spec.contentType(MediaType.APPLICATION_JSON).body(body);
+			}
+			return spec.exchange((request, response) -> {
 						HttpStatusCode status = response.getStatusCode();
 						if (status.is2xxSuccessful()) {
 							try {

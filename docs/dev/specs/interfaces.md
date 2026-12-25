@@ -372,7 +372,7 @@ v1.0 명세에 요청/응답 스키마가 없어 구현 전에 이 문서에 추
 | `POST /v1/summarize/reason` | 미작성 |
 | `POST /v1/ambiguity/check` | 작성 (3.12) |
 | `GET /v1/rubric/version` | 작성 (3.13) |
-| `GET /v1/tasks/{domain}` | 미작성 — 도메인별 진단 과제 수·문구 미정 (`system-design.md` 7장 7번) 확정 후 |
+| `GET /v1/tasks/{domain}` | 작성 (3.14). 도메인별 진단 과제 수·문구는 미정 (`system-design.md` 7장 7번) |
 
 ### 3.8 공통 규칙
 
@@ -569,6 +569,46 @@ flowchart TB
 | `UNAUTHORIZED` | 401 | `X-Internal-Token` 불일치 |
 | `RUBRIC_NOT_LOADED` | 503 | 루브릭 로드 전 또는 로드 실패 |
 
+### 3.14 `GET /v1/tasks/{domain}`
+
+> 온보딩 시작 API(KAN-91)가 고정 과제를 받기 위해 백엔드가 제안하고 LLM이 확인한 형식이다 (9장 12번). 과제 필드는 Notion API 명세서 > 엔드포인트 > 과제 조회·온보딩 시작의 `taskId`·`situation`에 맞췄다. 아래 응답의 상황 문구는 형식을 보이기 위한 예시다.
+
+온보딩 진단에 쓸 도메인별 고정 과제를 반환한다. 헤더 규칙은 3.12와 같다. LLM을 호출하지 않는다.
+
+**Path**
+
+| 값 | 규칙 |
+| --- | --- |
+| `domain` | `marketing` · `study` · `coding` · `creative`. `etc`는 `400 UNSUPPORTED_DOMAIN` (10장) |
+
+**Response (200)**
+
+```json
+{
+  "meta": { "request_id": "9ab2...", "rubric_version": "v1.0" },
+  "domain": "marketing",
+  "task": {
+    "task_id": "fixed_marketing_001",
+    "situation": "신제품 출시를 앞두고 팀장님께 캠페인 성과를 보고해야 해요. AI에게 어떻게 요청하시겠어요?"
+  }
+}
+```
+
+| 필드 | 규칙 |
+| --- | --- |
+| `task.task_id` | 64자 이하. Spring이 `coaching_sessions.task_id`에 저장하고, 이후 `/v1/analyze` 요청의 `task_id`로 보낸다 |
+| `task.situation` | 화면에 그대로 보여 주는 상황 문구. 비어 있으면 안 된다 |
+| 같은 도메인 | 같은 `rubric_version`에서는 항상 같은 과제를 반환한다. 진단 결과를 도메인별로 비교하기 위해서다 |
+
+**에러** (형식은 3.10)
+
+| code | HTTP | 발생 조건 |
+| --- | --- | --- |
+| `UNAUTHORIZED` | 401 | `X-Internal-Token` 불일치 |
+| `VALIDATION_ERROR` | 400 | 모르는 `domain` 값 (3.8) |
+| `UNSUPPORTED_DOMAIN` | 400 | `domain=etc` |
+| `RUBRIC_NOT_LOADED` | 503 | 과제·루브릭 로드 전 또는 로드 실패 |
+
 ---
 
 ## 4. 호출 정책
@@ -733,6 +773,7 @@ FastAPI ── 60초 안에 같은 키면 같은 응답 반환 (3.11)
 | 9 | **(LLM 제안 C) Uvicorn 워커 2개와 메모리 캐시.** 워커마다 캐시가 따로라 중복을 못 막는다. 워커 1개 또는 공유 저장소 (5.2, `architecture.md` 2.6) | LLM, 클라우드 | 제안 |
 | 10 | **(LLM 제안 D) Nginx가 직접 내는 응답의 대응.** Nginx 504(30s 절단)·413(1MB 초과)는 FastAPI `error` 봉투가 없다. 6.2 대응표에 추가 필요 (예: 둘 다 `AI_UNAVAILABLE`/`INTERNAL_ERROR`) | 백엔드, 클라우드 | **확정** — 6.2 "`error` 봉투 없는 응답" 행. 504 → `AI_UNAVAILABLE`, 413 → `INTERNAL_ERROR` (FastAPI 404·405·500도 같은 규칙) |
 | 11 | **(LLM 제안 E) `/health`·`/ready` 인증.** 헬스체크는 토큰 없이 허용할지 (3.2) | LLM, 클라우드 | **확정** — 토큰 없이 허용 (1.2, 3.2, 5.1) |
+| 12 | **(BE 제안) `GET /v1/tasks/{domain}` 응답 형식.** 온보딩 시작 API(KAN-91)용으로 3.14에 먼저 적었다. 필드 이름·과제 수(도메인당 1개)·같은 도메인이면 같은 과제를 주는지 확인 | LLM | **확정** — 3.14 형식 그대로 (필드 `task_id`·`situation`, 도메인당 1개, 같은 도메인이면 같은 과제) |
 
 ---
 
@@ -754,4 +795,8 @@ FastAPI ── 60초 안에 같은 키면 같은 응답 반환 (3.11)
 | 2026-12-02 | 3.2 `/health` 응답 본문(`{"status": "ok"}`) 정의 | LLM |
 | 2026-12-13 | 3.3·3.4 요청 본문에서 `request_id` 삭제, 9장 #1(요청 추적 기준은 `X-Request-Id` 헤더) 확정 | LLM |
 | 2026-12-13 | 6.2에 `error` 봉투 없는 응답(404·405·500, Nginx 504·413) 대응 추가, 9장 #10 확정 | LLM |
+| 2026-12-13 | 3.14 `GET /v1/tasks/{domain}` 응답 형식 BE 제안 추가(LLM 확인 전), 3.7 표 갱신, 9장 12번 추가 (KAN-91) | 백엔드 |
 | 2026-12-14 | 3.12 `hits` 규칙 `담는 범위`에 숫자·단위 분량 표현(`cancel_patterns`) 규칙 추가 | LLM |
+| 2026-12-14 | 3.14 과제 필드를 Notion API 명세서에 맞춰 `situation` 하나로 변경 (`title`·`description` 삭제) (KAN-91) | 백엔드 |
+| 2026-12-24 | 3.14 에러 표에서 모르는 `domain`을 `VALIDATION_ERROR`로 분리 (KAN-91) | 백엔드 |
+| 2026-12-24 | 3.14 LLM 확인 반영 (9장 12번 확정, 3.7 표 갱신) (KAN-91) | 백엔드 |
