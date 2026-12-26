@@ -114,6 +114,26 @@ class SignupServiceTest {
 	}
 
 	@Test
+	void 만_14세_이상에_동의하지_않으면_REQUIRED_TERMS_NOT_AGREED() {
+		SignupRequest request = new SignupRequest("a@example.com", PASSWORD, PASSWORD, "닉네임", List.of(
+				new Agreement(TermCode.SERVICE, true), new Agreement(TermCode.PRIVACY, true),
+				new Agreement(TermCode.AGE_14, false)));
+
+		assertError(request, ErrorCode.REQUIRED_TERMS_NOT_AGREED);
+	}
+
+	@Test
+	void 시행_종료된_MARKETING_동의가_와도_저장하지_않는다() {
+		SignupResult result = signupService.signup(
+				new SignupRequest("a@example.com", PASSWORD, PASSWORD, "닉네임", allAgreed()));
+
+		assertThat(jdbcTemplate.queryForList("""
+				SELECT t.code FROM user_term_agreements a JOIN terms t ON t.id = a.term_id
+				WHERE a.user_id = ? ORDER BY t.id""", String.class, result.userId()))
+				.containsExactly("SERVICE", "PRIVACY", "AGE_14");
+	}
+
+	@Test
 	void 필수_약관이_요청에서_빠져도_REQUIRED_TERMS_NOT_AGREED() {
 		SignupRequest request = new SignupRequest("a@example.com", PASSWORD, PASSWORD, "닉네임",
 				List.of(new Agreement(TermCode.SERVICE, true)));

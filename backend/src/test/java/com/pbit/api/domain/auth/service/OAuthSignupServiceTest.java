@@ -120,6 +120,18 @@ class OAuthSignupServiceTest {
 	}
 
 	@Test
+	void 만_14세_이상에_동의하지_않으면_REQUIRED_TERMS_NOT_AGREED() {
+		OAuthSignupRequest request = new OAuthSignupRequest(issueToken(PROFILE), "도현", List.of(
+			new Agreement(TermCode.SERVICE, true), new Agreement(TermCode.PRIVACY, true),
+			new Agreement(TermCode.AGE_14, false)));
+
+		assertThatThrownBy(() -> oAuthSignupService.signup(request, BROWSER))
+			.isInstanceOf(BusinessException.class)
+			.extracting(e -> ((BusinessException) e).getErrorCode())
+			.isEqualTo(ErrorCode.REQUIRED_TERMS_NOT_AGREED);
+	}
+
+	@Test
 	void 토큰을_받은_뒤_같은_이메일로_LOCAL_가입이_생기면_EMAIL_DUPLICATED() {
 		String token = issueToken(PROFILE);
 		userRepository.saveAndFlush(User.createLocal("dohyun@example.com", "$2a$10$hash", "다른이름", TestJwtConfig.NOW));

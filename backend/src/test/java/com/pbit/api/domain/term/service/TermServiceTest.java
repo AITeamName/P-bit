@@ -51,6 +51,17 @@ class TermServiceTest {
 	private EntityManager entityManager;
 
 	@Test
+	void 가입_약관은_필수_3개이고_MARKETING은_목록에_없다() {
+		assertThat(termService.getCurrentTerms())
+				.extracting(term -> term.termCode() + ":" + term.required())
+				.containsExactly("SERVICE:true", "PRIVACY:true", "AGE_14:true");
+		assertThat(termService.getCurrentTerm("AGE_14").title()).isEqualTo("만 14세 이상");
+		assertThatThrownBy(() -> termService.getCurrentTerm("MARKETING"))
+				.isInstanceOf(BusinessException.class)
+				.extracting("errorCode").isEqualTo(ErrorCode.TERM_NOT_FOUND);
+	}
+
+	@Test
 	void 시행이_종료된_약관은_목록에서_빠지고_상세는_404() {
 		endServiceAt(Timestamp.from(TestJwtConfig.NOW.minus(Duration.ofDays(1))));
 
