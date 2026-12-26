@@ -1,7 +1,10 @@
 // 여러 화면이 함께 쓰는 공통 부품 (버튼, 링크, 입력창, 체크박스, 머리말)
 // 모양은 components.css, 이 파일은 받은 값에 따라 붙일 CSS 이름만 결정
-import { useId } from 'react' // 겹치지 않는 고유 id를 만드는 React 도구
+import { useId, useState } from 'react' // useId: 겹치지 않는 고유 id를 만드는 React 도구
 import type { AnchorHTMLAttributes, ButtonHTMLAttributes, InputHTMLAttributes } from 'react'
+import { useNavigate } from 'react-router' // 코드에서 다른 화면으로 이동하는 도구
+import Text from '../i18n/Text.tsx' // 화면 문구 표시
+import { useAuth } from '../stores/authContext.ts' // 로그인 상태
 import './components.css'
 
 // 로딩 스피너 (16px, 계속 회전)
@@ -112,12 +115,31 @@ export function Checkbox({ className = '', ...rest }: Omit<InputHTMLAttributes<H
   return <input type="checkbox" className={`checkbox ${className}`.trim()} {...rest} />
 }
 
-// 화면 맨 위 머리말 (로고 자리와 서비스 이름)
+// 화면 맨 위 머리말 (로고 자리와 서비스 이름, 로그인했으면 닉네임과 로그아웃 버튼)
 export function Header() {
+  const { status, nickname, logout } = useAuth()
+  const navigate = useNavigate()
+  const [loggingOut, setLoggingOut] = useState(false) // 로그아웃 요청 중인지
+
+  async function handleLogout() {
+    setLoggingOut(true)
+    await logout()
+    setLoggingOut(false)
+    navigate('/login', { replace: true })
+  }
+
   return (
     <header className="header">
       <div className="header-logo" />
       <span className="header-title">P-bit</span>
+      {status === 'authenticated' && (
+        <div className="header-user">
+          {nickname !== null && <span className="header-nickname">{nickname}</span>}
+          <Button size="s" loading={loggingOut} onClick={handleLogout}>
+            <Text id="header.logout" />
+          </Button>
+        </div>
+      )}
     </header>
   )
 }

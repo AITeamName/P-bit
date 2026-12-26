@@ -1,4 +1,5 @@
 {
+  "header.logout": "로그아웃",
   "login.title": "계정 로그인",
   "login.email": "이메일",
   "login.emailPlaceholder": "abcde@gmail.com",
