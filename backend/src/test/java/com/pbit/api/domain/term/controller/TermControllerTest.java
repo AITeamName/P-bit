@@ -2,7 +2,6 @@ package com.pbit.api.domain.term.controller;
 
 import static org.hamcrest.Matchers.hasSize;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.Mockito.mock;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -11,7 +10,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.time.Instant;
 import java.util.List;
-import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -24,6 +22,7 @@ import com.pbit.api.domain.term.entity.Term;
 import com.pbit.api.domain.term.entity.TermCode;
 import com.pbit.api.domain.term.repository.TermRepository;
 import com.pbit.api.domain.term.service.TermService;
+import com.pbit.api.global.config.ClockConfig;
 import com.pbit.api.global.config.CorsConfig;
 import com.pbit.api.global.config.SecurityConfig;
 import com.pbit.api.global.error.ErrorResponseWriter;
@@ -32,7 +31,7 @@ import com.pbit.api.support.TestJwtConfig;
 // 웹 계층 + 서비스만 띄운다. 리포지토리는 목이라 DB 없이 실행된다.
 // 모든 요청을 인증 없이 보낸다 (permitAll 확인).
 @WebMvcTest(controllers = TermController.class)
-@Import({TermService.class, SecurityConfig.class, CorsConfig.class, ErrorResponseWriter.class, TestJwtConfig.class})
+@Import({TermService.class, ClockConfig.class, SecurityConfig.class, CorsConfig.class, ErrorResponseWriter.class, TestJwtConfig.class})
 class TermControllerTest {
 
 	private static final Instant EFFECTIVE_AT = Instant.parse("2026-11-01T00:00:00Z");
@@ -65,9 +64,9 @@ class TermControllerTest {
 
 	@Test
 	void 약관_전문을_인증_없이_조회한다() throws Exception {
+		Term service = term(TermCode.SERVICE, "서비스 이용약관", true);
 		Term privacy = term(TermCode.PRIVACY, "개인정보 수집 및 이용", true);
-		given(termRepository.findFirstByCodeAndEffectiveAtLessThanEqualOrderByEffectiveAtDesc(eq(TermCode.PRIVACY), any()))
-				.willReturn(Optional.of(privacy));
+		given(termRepository.findAllCurrent(any())).willReturn(List.of(service, privacy));
 
 		mockMvc.perform(get("/api/v1/terms/PRIVACY"))
 				.andExpect(status().isOk())
@@ -96,8 +95,8 @@ class TermControllerTest {
 
 	@Test
 	void 코드는_맞지만_시행_중인_버전이_없으면_404_TERM_NOT_FOUND() throws Exception {
-		given(termRepository.findFirstByCodeAndEffectiveAtLessThanEqualOrderByEffectiveAtDesc(eq(TermCode.SERVICE), any()))
-				.willReturn(Optional.empty());
+		Term privacy = term(TermCode.PRIVACY, "개인정보 수집 및 이용", true);
+		given(termRepository.findAllCurrent(any())).willReturn(List.of(privacy));
 
 		mockMvc.perform(get("/api/v1/terms/SERVICE"))
 				.andExpect(status().isNotFound())
