@@ -9,7 +9,6 @@ import java.time.Clock;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Map;
-import java.util.UUID;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -90,7 +89,7 @@ class SignupServiceTest {
 				SELECT t.code, a.agreed FROM user_term_agreements a JOIN terms t ON t.id = a.term_id
 				WHERE a.user_id = ? ORDER BY t.id""", result.userId());
 		assertThat(agreements).extracting(row -> row.get("code") + ":" + row.get("agreed"))
-				.containsExactly("SERVICE:true", "PRIVACY:true", "MARKETING:false");
+				.containsExactly("SERVICE:true", "PRIVACY:true", "AGE_14:true");
 
 		AuthUser tokenUser = jwtTokenProvider.parse(result.accessToken());
 		assertThat(tokenUser.userId()).isEqualTo(result.userId());
@@ -100,18 +99,6 @@ class SignupServiceTest {
 		assertThat(result.refreshToken()).isNotBlank();
 		assertThat(jdbcTemplate.queryForObject("SELECT client_type FROM refresh_tokens WHERE user_id = ?",
 				String.class, result.userId())).isEqualTo("WEB");
-	}
-
-	@Test
-	void 요청에서_빠진_선택_약관은_미동의로_저장된다() {
-		SignupRequest request = new SignupRequest("a@example.com", PASSWORD, PASSWORD, "닉네임",
-				List.of(new Agreement(TermCode.SERVICE, true), new Agreement(TermCode.PRIVACY, true)));
-
-		UUID userId = signupService.signup(request).userId();
-
-		assertThat(jdbcTemplate.queryForObject("""
-				SELECT a.agreed FROM user_term_agreements a JOIN terms t ON t.id = a.term_id
-				WHERE a.user_id = ? AND t.code = 'MARKETING'""", Boolean.class, userId)).isFalse();
 	}
 
 	@Test
@@ -175,12 +162,13 @@ class SignupServiceTest {
 		return new SignupRequest(email, PASSWORD, PASSWORD, nickname, List.of(
 				new Agreement(TermCode.SERVICE, service),
 				new Agreement(TermCode.PRIVACY, privacy),
+				new Agreement(TermCode.AGE_14, true),
 				new Agreement(TermCode.MARKETING, marketing)));
 	}
 
 	private static List<Agreement> allAgreed() {
 		return List.of(new Agreement(TermCode.SERVICE, true), new Agreement(TermCode.PRIVACY, true),
-				new Agreement(TermCode.MARKETING, true));
+				new Agreement(TermCode.AGE_14, true), new Agreement(TermCode.MARKETING, true));
 	}
 
 }

@@ -89,7 +89,7 @@ class OAuthSignupServiceTest {
 				SELECT t.code, a.agreed FROM user_term_agreements a JOIN terms t ON t.id = a.term_id
 				WHERE a.user_id = ? ORDER BY t.id""", result.userId());
 		assertThat(agreements).extracting(row -> row.get("code") + ":" + row.get("agreed"))
-			.containsExactly("SERVICE:true", "PRIVACY:true", "MARKETING:false");
+			.containsExactly("SERVICE:true", "PRIVACY:true", "AGE_14:true");
 
 		assertThat(jwtTokenProvider.parse(result.accessToken()).userId()).isEqualTo(result.userId());
 		assertThat(result.onboardingCompleted()).isFalse();
@@ -159,7 +159,8 @@ class OAuthSignupServiceTest {
 
 	private SignupResult signup(String token, String nickname, boolean privacyAgreed) {
 		return oAuthSignupService.signup(new OAuthSignupRequest(token, nickname, List.of(
-			new Agreement(TermCode.SERVICE, true), new Agreement(TermCode.PRIVACY, privacyAgreed))), BROWSER);
+			new Agreement(TermCode.SERVICE, true), new Agreement(TermCode.PRIVACY, privacyAgreed),
+			new Agreement(TermCode.AGE_14, true))), BROWSER);
 	}
 
 	private void assertError(String token, String nickname, boolean privacyAgreed, ErrorCode errorCode) {
