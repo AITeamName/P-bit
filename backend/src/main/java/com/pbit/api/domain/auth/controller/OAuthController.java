@@ -65,7 +65,7 @@ public class OAuthController {
 			.body(LoginResponse.from(result));
 	}
 
-	@Operation(summary = "Google 신규 가입", description = "/join/nickname의 signupToken + 닉네임·약관으로 가입 + 토큰 발급 (WEB-JOIN-02B). "
+	@Operation(summary = "Google 신규 가입", description = "Google 신규 회원 이동 주소(/join/terms)로 받은 signupToken + 닉네임·약관으로 가입 + 토큰 발급 (WEB-JOIN-02B). "
 		+ "Google 로그인을 한 브라우저의 oauth_browser 쿠키가 함께 와야 한다. 가입에 실패하면 같은 signupToken으로 다시 시도할 수 있다")
 	@SecurityRequirements
 	@ApiResponse(responseCode = "201", description = "가입 완료. refresh 토큰은 Set-Cookie로 발급하고 oauth_browser 쿠키는 지운다",

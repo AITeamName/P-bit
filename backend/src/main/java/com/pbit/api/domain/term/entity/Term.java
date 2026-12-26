@@ -43,4 +43,8 @@ public class Term {
 	@Column(name = "effective_at", nullable = false)
 	private Instant effectiveAt;
 
+	// 시행 종료 시각. null이면 종료되지 않은 약관
+	@Column(name = "ended_at")
+	private Instant endedAt;
+
 }
