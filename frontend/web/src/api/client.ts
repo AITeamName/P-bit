@@ -30,6 +30,9 @@ function toQuery(query: RequestOptions['query']): string {
   return text ? `?${text}` : ''
 }
 
+// 로그아웃을 기다리는 최대 시간 (서버가 응답하지 않아도 이 시간이 지나면 화면은 로그아웃)
+const LOGOUT_TIMEOUT_MS = 10_000
+
 export function createApiClient(options: ClientOptions) {
   // 서버 주소 끝의 / 제거 (주소 + /경로 이어 붙일 때 // 방지)
   const base = options.baseUrl.replace(/\/+$/, '')
@@ -40,11 +43,13 @@ export function createApiClient(options: ClientOptions) {
   let accessToken: string | null = null
   // 진행 중인 토큰 재발급 작업 (동시에 여러 번 재발급하지 않기 위한 자리)
   let refreshing: Promise<void> | null = null
+  // 가장 최근 재발급 요청을 중단하는 도구 (로그아웃 시간이 초과됐을 때 사용)
+  let refreshAbort: AbortController | null = null
   // 진행 중인 서버 로그아웃 작업 (동시에 여러 번 보내지 않기 위한 자리)
   let loggingOut: Promise<void> | null = null
 
-  // 서버에 요청 한 번 전송
-  async function send(path: string, opts: RequestOptions, idempotencyKey?: string): Promise<Response> {
+  // 서버에 요청 한 번 전송 (signal: 요청을 중간에 끊는 신호, 끊기면 서버에 닿지 못한 것과 같은 오류)
+  async function send(path: string, opts: RequestOptions, idempotencyKey?: string, signal?: AbortSignal): Promise<Response> {
     const hasBody = opts.body !== undefined
     // 모든 요청의 공통 헤더: 웹에서 온 요청 표시, JSON 응답 요청, 화면 언어
     const headers = new Headers({ 'X-Client-Channel': 'WEB', Accept: 'application/json', 'Accept-Language': options.language })
@@ -60,6 +65,7 @@ export function createApiClient(options: ClientOptions) {
         headers,
         body: hasBody ? JSON.stringify(opts.body) : undefined,
         credentials: 'include', // 쿠키(재발급용 refresh 쿠키) 함께 전송
+        signal,
       })
     } catch {
       // 서버에 닿지 못한 경우 (인터넷 끊김 등), 서버 문구가 없어서 userMessage는 null
@@ -79,8 +85,10 @@ export function createApiClient(options: ClientOptions) {
   // 이미 진행 중이면 새로 시작하지 않고 같은 작업을 함께 기다림
   function refreshSession(): Promise<void> {
     if (!refreshing) {
+      const abort = new AbortController()
+      refreshAbort = abort
       refreshing = (async () => {
-        const res = await send('/auth/refresh', { method: 'POST', auth: false })
+        const res = await send('/auth/refresh', { method: 'POST', auth: false }, undefined, abort.signal)
         if (!res.ok) throw await toApiError(res)
         const data = (await res.json()) as { accessToken: string }
         accessToken = data.accessToken // 새 토큰을 메모리에 저장
@@ -92,16 +100,24 @@ export function createApiClient(options: ClientOptions) {
   }
 
   // 로그아웃: 토큰을 지우고 서버에 refresh 쿠키 폐기 요청 (액세스 토큰 없이 호출, 서버는 항상 204)
-  // 서버에 닿지 못해도 오류를 던지지 않음 (화면은 결과와 상관없이 로그아웃 상태가 됨, 원인은 콘솔에 남김)
+  // 재발급을 기다리는 시간까지 합쳐 LOGOUT_TIMEOUT_MS 안에 끝남
+  // 서버에 닿지 못하거나 시간이 지나도 오류를 던지지 않음 (화면은 결과와 상관없이 로그아웃 상태가 됨, 원인은 콘솔에 남김)
   function logout(): Promise<void> {
     if (!loggingOut) {
+      const timeout = AbortSignal.timeout(LOGOUT_TIMEOUT_MS)
       loggingOut = (async () => {
         // 재발급이 진행 중이면 끝난 뒤 로그아웃 (늦게 온 재발급 응답이 쿠키와 토큰을 되살리는 문제 방지)
         // 재발급 실패는 재발급을 요청한 쪽이 처리하므로 여기서는 무시
-        if (refreshing) await refreshing.catch(() => {})
+        if (refreshing) {
+          // 시간이 지나면 기다리던 재발급도 중단 (그 뒤에 새로 시작한 재발급은 건드리지 않게 지금 것을 기억)
+          const running = refreshAbort
+          timeout.addEventListener('abort', () => running?.abort())
+          await refreshing.catch(() => {})
+        }
         accessToken = null
-        const res = await send('/auth/logout', { method: 'POST', auth: false })
-        if (!res.ok) throw await toApiError(res)
+        const res = await send('/auth/logout', { method: 'POST', auth: false }, undefined, timeout)
+        // 204만 성공 (테스트 서버가 깨어나는 동안에는 API 응답 대신 안내 화면이 올 수 있음)
+        if (res.status !== 204) throw await toApiError(res)
       })()
         .catch((error: unknown) => {
           console.error('서버 로그아웃에 실패해 refresh 쿠키가 남아 있을 수 있습니다', error)
