@@ -44,6 +44,7 @@ flowchart LR
 | local | 개발자 PC (`docker-compose`: DB만 컨테이너, 앱은 IntelliJ) | 개발 | ✅ 사용 중 | 각자 `.env` (커밋 금지) |
 | CI | GitHub Actions (PostgreSQL 서비스 컨테이너) | PR마다 빌드·테스트 | ✅ 사용 중 | `ci.yml`의 더미 값 |
 | test | Vercel + Render + Neon (무료) | 디자이너 화면 확인 | 🔨 구축 중 (KAN-61) | 각 서비스 대시보드 환경변수 |
+| beta | AWS 서울 리전, EC2 1대 (웹은 Vercel) | 외부 테스트·베타 | 📋 구축 예정 (KAN-105) | SSM Parameter Store |
 | dev / prod | AWS 서울 리전 | 통합 테스트 / 파일럿 | ⏸ 보류 (11/12 회의) | SSM Parameter Store |
  
 배포 절차는 `docs/ops/deploy.md`, 환경변수 목록은 `docs/ops/env.md` 참고.
@@ -99,12 +100,44 @@ flowchart TB
 | 데이터 | RDS PostgreSQL 16 | private subnet, 저장 암호화, 자동 백업 7일 + PITR, 삭제 방지 |
 | 운영 | CloudWatch · ECR · Budgets · CloudTrail · Parameter Store | 로그·경보, 이미지 저장, 예산 경보, 감사, 비밀값 |
  
+#### 베타 구성 (구축 예정, KAN-105)
+
+베타는 비용을 줄이기 위해 위 구성 대신 **EC2 1대**로 시작한다. ALB·CloudFront·EC2 #2는 쓰지 않는다. 위 구성은 실서비스 목표로 두고, 실서비스 전에 다시 검토한다.
+
+```mermaid
+flowchart LR
+  WB["웹 브라우저"] -->|"HTTPS"| V["Vercel<br/>frontend/web 정적 빌드"]
+  V -->|"rewrite · 443"| NG
+  EX["Chrome Extension"] -->|"HTTPS 443"| NG
+  subgraph E1["EC2 1대 · Docker"]
+    NG["Nginx<br/>사용자 쪽"] -->|"8080"| SP["Spring Boot"]
+    SP -->|"X-Internal-Token"| NA["Nginx<br/>AI 앞"]
+    NA -->|"8001"| FA["FastAPI"]
+  end
+  SP -->|"5432"| RDS[("RDS PostgreSQL 16")]
+  FA -->|"HTTPS"| LLM["외부 LLM API"]
+```
+
+| 항목 | 베타 구성 |
+| --- | --- |
+| 웹 | Vercel 유지. rewrite 대상만 Render에서 베타 API 주소로 바꾼다 |
+| 서버 | EC2 1대에 Nginx · Spring Boot · FastAPI를 Docker로 함께 올린다 |
+| 서버 크기 | t3.small로 시작한다. 백엔드·AI 서버 부하를 측정해 부족하면 t3.medium으로 올린다 |
+| DB | RDS PostgreSQL 16. EC2에서만 접속한다 |
+| 도메인 | 커스텀 도메인을 구매한다 (이름 미정) |
+
+- 그림의 Nginx 두 개는 역할을 나눠 그린 것이다. 사용자 쪽과 AI 앞은 대기 시간이 달라 설정을 따로 둔다 (2.4 타임아웃).
+
 ### 2.4 네트워크·보안
  
 - **보안그룹 체인:** ALB → EC2 #1(8080) → EC2 #2(Nginx 80 → FastAPI 8001, 11/19 회의 잠정 결정·AWS 전환 시 재검토), EC2 #1 → RDS(5432). 그 외 인바운드는 막는다. SSH 포트는 열지 않고 SSM Session Manager로 접속한다.
+- **베타 포트:** EC2 인바운드는 443(HTTPS)과 80(HTTPS로 넘기기)만 연다. 8080·8001은 서버 밖에서 접근할 수 없게 둔다. RDS(5432)는 EC2에서 오는 연결만 허용한다. SSH는 위와 같이 열지 않는다.
 - **EC2 #2 아웃바운드:** 외부 LLM API(HTTPS 443). private subnet이면 NAT 없이는 호출이 실패하므로, NAT Gateway 또는 public subnet 중 AWS 착수 시 결정한다.
 - **내부 토큰(`X-Internal-Token`):** Spring과 FastAPI가 같은 값을 쓴다. 값 생성·보관은 클라우드가 맡는다 — 개발용 값은 `docs/ops/env.md` 0절의 규칙대로 전달, 테스트 환경은 두 서비스에 같은 값 등록, AWS는 Parameter Store 한 곳에 두고 두 서버가 읽는다. 변수 이름은 양쪽 모두 `AI_INTERNAL_TOKEN`으로 통일한다 (인터페이스 명세 논의 사항 #4).
-- **타임아웃:** 구간별 값은 인터페이스 명세 4.1을 따른다. 인프라가 추가로 맞출 값은 ALB idle timeout 120초와 EC2 #2 Nginx의 `proxy_read_timeout 30s` · `client_max_body_size 1m`이다.
+- **타임아웃:** 구간별 값은 인터페이스 명세 4.1을 따른다. 인프라가 추가로 맞출 값은 다음과 같다.
+    - AI 앞 Nginx (베타·실서비스 공통): `proxy_read_timeout 30s` · `client_max_body_size 1m`
+    - 사용자 쪽, 베타: Nginx `proxy_read_timeout` 40초 이상. Spring이 AI 응답을 35초까지 기다리므로 그보다 길어야 한다
+    - 사용자 쪽, 실서비스: ALB idle timeout 120초
 - **로그:** 프롬프트 원문은 애플리케이션·Nginx·CloudWatch 로그에 남기지 않는다 (인터페이스 명세 7.3).
  
 ### 2.5 도메인·쿠키 (인프라 관점)
@@ -240,3 +273,4 @@ flowchart LR
 | 2026-11-23 | 3절 백엔드 아키텍처 작성 (노션 [BE] 서비스 아키텍처 이전, KAN-81) | 백엔드(BE) |
 | 2026-12-02 | 2.6 메모리 값 목록에 Google 로그인 값 추가 (KAN-68 리뷰) | 백엔드(BE) |
 | 2026-12-26 | 2.4 내부 토큰의 개발용 값 전달 방법을 `docs/ops/env.md` 0절 참조로 변경 (KAN-118) | 클라우드(INFRA) |
+| 2026-12-27 | 2.1·2.3·2.4에 베타 구성(EC2 1대, RDS, ALB 없음)과 사용자 쪽 Nginx 타임아웃 추가 (KAN-105) | 클라우드(INFRA) |
