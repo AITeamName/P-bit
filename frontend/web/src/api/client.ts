@@ -40,6 +40,8 @@ export function createApiClient(options: ClientOptions) {
   let accessToken: string | null = null
   // 진행 중인 토큰 재발급 작업 (동시에 여러 번 재발급하지 않기 위한 자리)
   let refreshing: Promise<void> | null = null
+  // 진행 중인 서버 로그아웃 작업 (동시에 여러 번 보내지 않기 위한 자리)
+  let loggingOut: Promise<void> | null = null
 
   // 서버에 요청 한 번 전송
   async function send(path: string, opts: RequestOptions, idempotencyKey?: string): Promise<Response> {
@@ -89,6 +91,28 @@ export function createApiClient(options: ClientOptions) {
     return refreshing
   }
 
+  // 로그아웃: 토큰을 지우고 서버에 refresh 쿠키 폐기 요청 (액세스 토큰 없이 호출, 서버는 항상 204)
+  // 서버에 닿지 못해도 오류를 던지지 않음 (화면은 결과와 상관없이 로그아웃 상태가 됨, 원인은 콘솔에 남김)
+  function logout(): Promise<void> {
+    if (!loggingOut) {
+      loggingOut = (async () => {
+        // 재발급이 진행 중이면 끝난 뒤 로그아웃 (늦게 온 재발급 응답이 쿠키와 토큰을 되살리는 문제 방지)
+        // 재발급 실패는 재발급을 요청한 쪽이 처리하므로 여기서는 무시
+        if (refreshing) await refreshing.catch(() => {})
+        accessToken = null
+        const res = await send('/auth/logout', { method: 'POST', auth: false })
+        if (!res.ok) throw await toApiError(res)
+      })()
+        .catch((error: unknown) => {
+          console.error('서버 로그아웃에 실패해 refresh 쿠키가 남아 있을 수 있습니다', error)
+        })
+        .finally(() => {
+          loggingOut = null
+        })
+    }
+    return loggingOut
+  }
+
   // 로그인이 완전히 풀렸을 때: 토큰 삭제 후 알림
   function endSession() {
     accessToken = null
@@ -127,7 +151,12 @@ export function createApiClient(options: ClientOptions) {
       const error = await toApiError(res) // 실패 응답은 ApiError로 변환해 던짐
       // 토큰이 없거나 위조됐거나 회원이 없는 경우: 재발급 없이 로그인 해제
       // 그사이 토큰이 바뀌었으면 (다시 로그인 등) 지난 토큰에 대한 응답이라 현재 로그인은 유지
-      if (error.code === 'TOKEN_INVALID' && opts.auth !== false && accessToken === sentToken) endSession()
+      if (error.code === 'TOKEN_INVALID' && opts.auth !== false && accessToken === sentToken) {
+        // refresh 쿠키가 남아 있으면 새로고침 때 다시 로그인되므로 서버에서도 로그아웃
+        // 끝난 뒤에 알림 (먼저 알리면 새로 로그인한 쿠키를 늦게 온 로그아웃 응답이 지울 수 있음)
+        await logout()
+        if (accessToken === null) endSession()
+      }
       throw error
     }
     if (res.status === 204) return undefined as T // 204: 성공, 돌려줄 내용 없음
@@ -142,6 +171,7 @@ export function createApiClient(options: ClientOptions) {
     post: <T>(path: string, body?: unknown, opts: Omit<RequestOptions, 'method' | 'body'> = {}) =>
       request<T>(path, { ...opts, method: 'POST', body }),
     refreshSession, // 앱 시작 때 로그인 상태 복구용
+    logout, // 사용자가 로그아웃할 때
     setAccessToken: (token: string) => {
       accessToken = token
     },
