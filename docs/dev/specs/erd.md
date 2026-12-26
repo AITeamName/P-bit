@@ -67,6 +67,7 @@ erDiagram
     boolean required
     text content
     timestamptz effective_at
+    timestamptz ended_at
   }
   user_term_agreements {
     bigint id PK
@@ -208,14 +209,17 @@ erDiagram
 | 컬럼 | 타입 | 제약 | NULL | 기본값 | 설명 |
 | --- | --- | --- | --- | --- | --- |
 | id | BIGINT | PK, IDENTITY | N | | |
-| code | VARCHAR(20) | CHECK | N | | SERVICE / PRIVACY / MARKETING |
+| code | VARCHAR(20) | CHECK | N | | SERVICE / PRIVACY / AGE_14 / MARKETING |
 | version | VARCHAR(10) | | N | | 1.0 |
 | title | VARCHAR(100) | | N | | 약관명 |
 | required | BOOLEAN | | N | | 필수 여부 |
 | content | TEXT | | N | | 전문 (마크다운) |
 | effective_at | TIMESTAMPTZ | | N | | 시행일 |
+| ended_at | TIMESTAMPTZ | | Y | | 시행 종료 시각. NULL이면 종료되지 않음 |
 
-- UNIQUE (code, version). 현재 약관 = code별 effective_at 최신
+- UNIQUE (code, version). 현재 약관 = 시행일(`effective_at`)이 지났고 종료(`ended_at`) 전인 약관 중 code별 effective_at 최신
+- 약관을 더 쓰지 않으면 행을 지우지 않고 `ended_at`을 채운다. `user_term_agreements`가 약관 행을 참조하므로 동의 기록이 남는다
+- 가입 약관 (WEB-JOIN-01): SERVICE · PRIVACY · AGE_14, 모두 필수. MARKETING은 2026-11-01에 종료 (KAN-110)
 - 문구를 바꾸면 기존 행을 고치지 않고 새 Flyway 버전으로 새 version 행을 추가한다.
 
 ### 4.3 `user_term_agreements`
@@ -422,3 +426,4 @@ erDiagram
 | 2026-12-08 | 세션 계열 5개 테이블 엔티티 매핑 반영 (KAN-89) | 백엔드(BE) |
 | 2026-12-21 | `users.nickname` 길이 규칙을 시안에 맞춰 2~20자로 변경, 컬럼(`VARCHAR(20)`)은 그대로 (KAN-111) | 백엔드(BE) |
 | 2026-12-24 | `coaching_sessions.version` 추가 (낙관적 잠금, KAN-91) | 백엔드(BE) |
+| 2026-12-26 | `terms.code`에 `AGE_14` 추가, `terms.ended_at` 추가, MARKETING 종료 (KAN-110) | 백엔드(BE) |
