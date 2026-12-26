@@ -63,10 +63,10 @@ class OAuthHandlerTest {
 	}
 
 	@Test
-	void 신규면_닉네임_화면으로_보내고_signupToken에_Google_정보를_연결한다() throws Exception {
+	void 신규면_약관_동의_화면으로_보내고_signupToken에_Google_정보를_연결한다() throws Exception {
 		succeed(new GoogleLoginResult(Type.NEW, null));
 
-		assertThat(response.getRedirectedUrl()).startsWith(WEB + "/join/nickname?signupToken=");
+		assertThat(response.getRedirectedUrl()).startsWith(WEB + "/join/terms?signupToken=");
 		assertThat(signupTokenStore.get(queryParam("signupToken"), browserKey()))
 			.isEqualTo(new GoogleProfile("google-sub-1", "dohyun@example.com", true));
 		// 주소에 개인정보가 실리지 않는다
