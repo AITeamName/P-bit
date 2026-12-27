@@ -210,7 +210,7 @@ git commit -m "chore(infra): CI 워크플로우 추가 (KAN-29)"
 | frontend/extension | `frontend/extension/.env` | `frontend/extension/.env.example` |
 | backend | 루트 `.env` | 루트 `.env.example` |
 
-> 실제 값은 팀 노션 페이지에서 확인 후 로컬에 복사하세요.
+> 실제 값은 담당자에게 요청해 DM으로 받은 뒤 로컬에 복사하세요 (`docs/ops/env.md` > `0. 비밀값 규칙`).
 >
 > backend 설정 파일 `backend/src/main/resources/application-local.yml`은 커밋되어 있고, 값은 `${DB_PASSWORD}`처럼 루트 `.env`에서 읽습니다.
 > 
@@ -224,7 +224,7 @@ git commit -m "chore(infra): CI 워크플로우 추가 (KAN-29)"
 ### DB (공통)
 
 ```bash
-# 최초 1회: .env 생성 후 값 입력 (값은 팀 노션 참고)
+# 최초 1회: .env 생성 후 값 입력 (값 받는 방법: docs/ops/env.md 0절)
 cp .env.example .env
 
 # DB 실행 (최초 1회는 이미지 다운로드)
@@ -265,7 +265,7 @@ docker compose down -v
 
 ```bash
 cd ai-server
-cp .env.example .env     # 최초 1회 — 값은 팀 노션 참고
+cp .env.example .env     # 최초 1회 — 값 받는 방법: docs/ops/env.md 0절
 uv sync
 uv run uvicorn src.main:app --reload --port 8001
 ```
