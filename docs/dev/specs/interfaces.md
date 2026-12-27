@@ -1,6 +1,6 @@
 # 인터페이스 계약 — Spring Boot ↔ FastAPI
 
-> 담당: 백엔드 · LLM 파트 공동 — 양쪽 승인 후 확정 · 상태: 초안 · 작성일: 2026-11-14 · 최종 수정: 2026-12-26
+> 담당: 백엔드 · LLM 파트 공동 — 양쪽 승인 후 확정 · 상태: 초안 · 작성일: 2026-11-14 · 최종 수정: 2026-12-27
 > 관련 이슈: KAN-66 · KAN-43 · KAN-85 · KAN-86
 > 기준 문서: LLM 파트 기술 명세서 v1.0 · 백엔드 기술 기획서 v1.0
 
@@ -464,8 +464,9 @@ flowchart TB
 | 재시도 대상 | LLM 호출의 타임아웃, 5xx, 429만. **4xx는 재시도하지 않는다** |
 | 백오프 | 0.5s → 1.5s, 최대 2회 (`LLM_MAX_RETRY`) |
 | 멱등성 | 같은 `Idempotency-Key`는 60초간 같은 응답을 반환한다. 같은 프롬프트가 두 번 채점돼 로그가 중복되는 것을 막는다. 키는 프론트가 만들고 Spring이 그대로 전달한다 (5.2). 캐시 대상은 9장 #8(LLM 제안 B) |
-| 로그 | `request_id`(=`X-Request-Id`), `mode`, `domain`, `rubric_version`, `latency_ms`, `retry_count`, `degraded`를 구조화 로그로 남긴다. **`prompt_text`는 AI 서버 로그에 남기지 않는다** |
-| 알림 | 24시간 동안 판정 실패 3건 이상 또는 `JUDGE_INVALID_JSON` 연속 10건 시 알림 |
+| 로그 | `request_id`(=`X-Request-Id`), `mode`, `domain`, `rubric_version`, `latency_ms`, `retry_count`, `degraded`, `error_code`를 구조화 로그로 남긴다. `error_code`는 에러 응답일 때만 값이 있다 (`degraded`는 200이라 없다). **`prompt_text`는 AI 서버 로그에 남기지 않는다** |
+| 알림 | 24시간 동안 판정 실패 3건 이상 시 알림 |
+| 판정 실패 기준 | `degraded`(200), 502 `JUDGE_INVALID_JSON`, 429 `UPSTREAM_RATE_LIMIT`. 재시도까지 끝난 최종 응답을 기준으로 요청 1건을 1건으로 센다. 입력 오류(400, 422)와 `SPAN_MISMATCH`는 세지 않는다 |
 
 ### 3.12 `POST /v1/ambiguity/check`
 
@@ -618,7 +619,8 @@ flowchart TB
 
 | 구간 | 값 | 근거 |
 | --- | --- | --- |
-| 사용자 쪽 (ALB → Spring) | 40s 이상 (현재 ALB idle timeout 120s) | Spring 응답(35s)보다 길게 잡아 Spring이 에러 응답을 돌려줄 수 있게 한다 (`architecture.md` > 타임아웃) |
+| 사용자 쪽 Nginx → Spring (베타) | 40s 이상 | Spring 응답(35s)보다 길게 잡아 Spring이 에러 응답을 돌려줄 수 있게 한다 (`architecture.md` 2.4) |
+| 사용자 쪽 ALB → Spring (실서비스) | idle timeout 120s | 위와 같다. 40s 이상이면 된다 (`architecture.md` 2.4) |
 | Spring → FastAPI 연결 | 3s | AI 서버가 꺼져 있으면 빨리 알아차린다 |
 | Spring → FastAPI 응답 | 35s | AI 앞 Nginx(30s)보다 길게 잡아 중간 절단을 피한다 |
 | AI 앞 Nginx → FastAPI | 30s | 1.1 · 1.4 |
@@ -805,3 +807,4 @@ FastAPI ── 60초 안에 같은 키면 같은 응답 반환 (3.11)
 | 2026-12-24 | 3.14 에러 표에서 모르는 `domain`을 `VALIDATION_ERROR`로 분리 (KAN-91) | 백엔드 |
 | 2026-12-24 | 3.14 LLM 확인 반영 (9장 12번 확정, 3.7 표 갱신) (KAN-91) | 백엔드 |
 | 2026-12-26 | LLM 확정 반영: 1.4 요청 전체 시간 예산 27s·모델 표시 삭제, 3.4 `answers` 재생성 경로, 3.11 알림 기준, 4.1 사용자 쪽·AI 서버 요청 전체 타임아웃과 끊기는 순서, 9장 7번·9번 확정 (KAN-120) | 백엔드 |
+| 2026-12-27 | 리뷰 반영: 3.11 판정 실패 기준 정의·`JUDGE_INVALID_JSON` 연속 10건 조건 삭제·로그에 `error_code` 추가, 4.1 사용자 쪽을 베타(Nginx)와 실서비스(ALB)로 구분 (KAN-120) | 백엔드 |
