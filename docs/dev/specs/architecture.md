@@ -78,7 +78,7 @@ flowchart LR
  
 ### 2.3 목표: AWS 운영 환경 (보류)
  
-결정 대기 항목(도메인 구매, AWS 계정·예산, LLM 공급자)이 정해지면 착수한다. 상세 근거는 클라우드 기술기획서 V0.3.
+결정 대기 항목(도메인 구매, AWS 계정·예산)이 정해지면 착수한다. LLM 공급자는 Anthropic으로 확정했다. 상세 근거는 클라우드 기술기획서 V0.3.
  
 ```mermaid
 flowchart TB
@@ -102,7 +102,7 @@ flowchart TB
  
 #### 베타 구성 (구축 예정, KAN-105)
 
-베타는 비용을 줄이기 위해 위 구성 대신 **EC2 1대**로 시작한다. ALB·CloudFront·EC2 #2는 쓰지 않는다. 위 구성은 실서비스 목표로 두고, 실서비스 전에 다시 검토한다.
+베타는 비용을 줄이기 위해 위 구성 대신 **EC2 1대**로 시작한다. ALB·CloudFront·EC2 #2·RDS는 쓰지 않는다. 위 구성은 실서비스 목표로 두고, 실서비스 전에 다시 검토한다.
 
 ```mermaid
 flowchart LR
@@ -114,7 +114,7 @@ flowchart LR
     SP -->|"X-Internal-Token"| NA["Nginx<br/>AI 앞"]
     NA -->|"8001"| FA["FastAPI"]
   end
-  SP -->|"5432"| RDS[("RDS PostgreSQL 16")]
+  SP -->|"5432 · TLS"| N[("Neon Postgres")]
   FA -->|"HTTPS"| LLM["외부 LLM API"]
 ```
 
@@ -123,7 +123,8 @@ flowchart LR
 | 웹 | Vercel 유지. rewrite 대상만 Render에서 베타 API 주소로 바꾼다 |
 | 서버 | EC2 1대에 Nginx · Spring Boot · FastAPI를 Docker로 함께 올린다 |
 | 서버 크기 | t3.small로 시작한다. 백엔드·AI 서버 부하를 측정해 부족하면 t3.medium으로 올린다 |
-| DB | RDS PostgreSQL 16. EC2에서만 접속한다 |
+| AI 서버 | Uvicorn 워커 1개 (인터페이스 명세 9장 9번) |
+| DB | Neon을 유지한다. 실서비스 전에 RDS로 옮긴다 |
 | 도메인 | 커스텀 도메인을 구매한다 (이름 미정) |
 
 - 그림의 Nginx 두 개는 역할을 나눠 그린 것이다. 사용자 쪽과 AI 앞은 대기 시간이 달라 설정을 따로 둔다 (2.4 타임아웃).
@@ -131,7 +132,7 @@ flowchart LR
 ### 2.4 네트워크·보안
  
 - **보안그룹 체인:** ALB → EC2 #1(8080) → EC2 #2(Nginx 80 → FastAPI 8001, 11/19 회의 잠정 결정·AWS 전환 시 재검토), EC2 #1 → RDS(5432). 그 외 인바운드는 막는다. SSH 포트는 열지 않고 SSM Session Manager로 접속한다.
-- **베타 포트:** EC2 인바운드는 443(HTTPS)과 80(HTTPS로 넘기기)만 연다. 8080·8001은 서버 밖에서 접근할 수 없게 둔다. RDS(5432)는 EC2에서 오는 연결만 허용한다. SSH는 위와 같이 열지 않는다.
+- **베타 포트:** EC2 인바운드는 443(HTTPS)과 80(HTTPS로 넘기기)만 연다. 8080·8001은 서버 밖에서 접근할 수 없게 둔다. DB(Neon)는 서버 밖에 있어 TLS로 연결한다. SSH는 위와 같이 열지 않는다.
 - **EC2 #2 아웃바운드:** 외부 LLM API(HTTPS 443). private subnet이면 NAT 없이는 호출이 실패하므로, NAT Gateway 또는 public subnet 중 AWS 착수 시 결정한다.
 - **내부 토큰(`X-Internal-Token`):** Spring과 FastAPI가 같은 값을 쓴다. 값 생성·보관은 클라우드가 맡는다 — 개발용 값은 `docs/ops/env.md` 0절의 규칙대로 전달, 테스트 환경은 두 서비스에 같은 값 등록, AWS는 Parameter Store 한 곳에 두고 두 서버가 읽는다. 변수 이름은 양쪽 모두 `AI_INTERNAL_TOKEN`으로 통일한다 (인터페이스 명세 논의 사항 #4).
 - **타임아웃:** 구간별 값은 인터페이스 명세 4.1을 따른다. 인프라가 추가로 맞출 값은 다음과 같다.
@@ -273,4 +274,4 @@ flowchart LR
 | 2026-11-23 | 3절 백엔드 아키텍처 작성 (노션 [BE] 서비스 아키텍처 이전, KAN-81) | 백엔드(BE) |
 | 2026-12-02 | 2.6 메모리 값 목록에 Google 로그인 값 추가 (KAN-68 리뷰) | 백엔드(BE) |
 | 2026-12-26 | 2.4 내부 토큰의 개발용 값 전달 방법을 `docs/ops/env.md` 0절 참조로 변경 (KAN-118) | 클라우드(INFRA) |
-| 2026-12-27 | 2.1·2.3·2.4에 베타 구성(EC2 1대, RDS, ALB 없음)과 사용자 쪽 Nginx 타임아웃 추가 (KAN-105) | 클라우드(INFRA) |
+| 2026-12-27 | 2.1·2.3·2.4에 베타 구성(EC2 1대, Neon, ALB 없음)과 사용자 쪽 Nginx 타임아웃 추가, 2.3 LLM 공급자를 Anthropic으로 확정 (KAN-105) | 클라우드(INFRA) |
