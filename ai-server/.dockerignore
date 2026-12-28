@@ -5,6 +5,7 @@
 !uv.lock
 !src
 !prompts
-# 허용한 폴더 안의 캐시는 다시 막는다
+# 허용한 폴더 안의 캐시와 .env는 다시 막는다
 **/__pycache__
 **/*.pyc
+**/.env*
