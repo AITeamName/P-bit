@@ -1,6 +1,6 @@
 # 인터페이스 계약 — Spring Boot ↔ FastAPI
 
-> 담당: 백엔드 · LLM 파트 공동 — 양쪽 승인 후 확정 · 상태: 초안 · 작성일: 2026-11-14 · 최종 수정: 2026-12-25
+> 담당: 백엔드 · LLM 파트 공동 — 양쪽 승인 후 확정 · 상태: 초안 · 작성일: 2026-11-14 · 최종 수정: 2026-12-27
 > 관련 이슈: KAN-66 · KAN-43 · KAN-85 · KAN-86
 > 기준 문서: LLM 파트 기술 명세서 v1.0 · 백엔드 기술 기획서 v1.0
 
@@ -66,13 +66,14 @@ Spring 쪽 값(연결 3s · 응답 35s · 재시도 정책)은 4장이 기준이
 
 | 구간 | 값 | 환경변수 | 근거 |
 | --- | --- | --- | --- |
-| FastAPI → LLM (판정·조립·재판정, 중급 모델) | 12s | `LLM_TIMEOUT_JUDGE_SEC` | 판정은 출력이 짧다 |
-| FastAPI → LLM (답변 생성·이유 요약, 경량 모델) | 20s | `LLM_TIMEOUT_ANSWER_SEC` | `max_tokens` 상한을 걸어 길이를 눌러둔다 |
+| FastAPI → LLM (판정·조립·재판정) | 12s | `LLM_TIMEOUT_JUDGE_SEC` | 판정은 출력이 짧다 |
+| FastAPI → LLM (답변 생성·이유 요약) | 20s | `LLM_TIMEOUT_ANSWER_SEC` | `max_tokens` 상한을 걸어 길이를 눌러둔다 |
 | LLM 호출 재시도 | 최대 2회, 0.5s → 1.5s 백오프 | `LLM_MAX_RETRY` | 타임아웃·5xx·429만 재시도 (3.11) |
 
 - Nginx 30s는 Before/After 답변 2개 병렬 생성을 최장 구간으로 잡은 값이다.
 
-> ⚠️ **논의 필요 — 요청 전체 시간 예산.** 위 값은 LLM 호출 1회 기준이다. 재시도를 더하면 판정 1회 최악 12s×3+2s = 38s, 답변 1회 최악 20s×3+2s = 62s로 Nginx 30s를 넘는다. `/v1/assemble/after`는 조립→재판정이 직렬이고 제약 위반 시 최대 2회 재생성까지 붙는다. FastAPI가 **요청 단위 기한**(예: 27s)을 두고, 남은 시간이 부족하면 재시도를 멈추고 `degraded`(200)로 응답할지 결정 필요 (9장 추가 제안 A).
+- **요청 전체 시간 예산 27s (확정, 9장 7번).** FastAPI는 재시도까지 합쳐 요청 1건을 27s 안에 응답한다. 남은 시간이 부족하면 재시도를 멈추고 `degraded`(200)로 응답한다.
+    - 이유: 위 값은 LLM 호출 1회 기준이다. 재시도를 더하면 판정 1회 최악 12s×3+2s = 38s, 답변 1회 최악 20s×3+2s = 62s로 Nginx 30s를 넘는다. `/v1/assemble/after`는 조립→재판정이 직렬이고 제약 위반 시 최대 2회 재생성까지 붙는다.
 
 ---
 
@@ -310,7 +311,7 @@ sequenceDiagram
 | --- | --- |
 | `after_authored_by` | `system_assembled` · `assembly_failed` (점검 재작성은 `/v1/analyze` 경로에서 `user_rewritten`) |
 | `assembly_failed` | 조립 제약 위반이 2회 재생성 후에도 계속되면 조립을 포기하고 `after_prompt_text`에 Before를 그대로 담는다. `meta.warnings`에 `ASSEMBLY_CONSTRAINT_VIOLATION`. 이 이벤트는 **Before/After 비교 분석에서 제외**한다 |
-| `answers` | 답변 생성이 실패하면 `answers = null` + `meta.warnings`에 `ANSWER_GENERATION_FAILED`. 프롬프트 비교만 표시한다 |
+| `answers` | 답변 생성이 실패하면 `answers = null` + `meta.warnings`에 `ANSWER_GENERATION_FAILED`. 프롬프트 비교만 표시한다. 답변은 `POST /v1/generate/answers`로 다시 생성할 수 있다 (3.7) |
 | `element_flags_before` | 요청에는 bool 맵으로 받는다. 응답의 `element_flags_after`는 span 포함 객체다 |
 
 조립 제약·검증 로직은 `model-design.md` 7장.
@@ -466,8 +467,9 @@ flowchart TB
 | 재시도 대상 | LLM 호출의 타임아웃, 5xx, 429만. **4xx는 재시도하지 않는다** |
 | 백오프 | 0.5s → 1.5s, 최대 2회 (`LLM_MAX_RETRY`) |
 | 멱등성 | 같은 `Idempotency-Key`는 60초간 같은 응답을 반환한다. 같은 프롬프트가 두 번 채점돼 로그가 중복되는 것을 막는다. 키는 프론트가 만들고 Spring이 그대로 전달한다 (5.2). 캐시 대상은 9장 #8(LLM 제안 B) |
-| 로그 | `request_id`(=`X-Request-Id`), `mode`, `domain`, `rubric_version`, `latency_ms`, `retry_count`, `degraded`를 구조화 로그로 남긴다. **`prompt_text`는 AI 서버 로그에 남기지 않는다** |
-| 알림 | `degraded` 비율 5% 초과 또는 `JUDGE_INVALID_JSON` 연속 10건 시 알림 (클라우드 협의) |
+| 로그 | `request_id`(=`X-Request-Id`), `mode`, `domain`, `rubric_version`, `latency_ms`, `retry_count`, `degraded`, `error_code`를 구조화 로그로 남긴다. `error_code`는 에러 응답일 때만 값이 있다 (`degraded`는 200이라 없다). **`prompt_text`는 AI 서버 로그에 남기지 않는다** |
+| 알림 | 24시간 동안 판정 실패 3건 이상 시 알림 |
+| 판정 실패 기준 | `degraded`(200), 502 `JUDGE_INVALID_JSON`, 429 `UPSTREAM_RATE_LIMIT`. 재시도까지 끝난 최종 응답을 기준으로 요청 1건을 1건으로 센다. 입력 오류(400, 422)와 `SPAN_MISMATCH`는 세지 않는다 |
 
 ### 3.12 `POST /v1/ambiguity/check`
 
@@ -620,10 +622,14 @@ flowchart TB
 
 | 구간 | 값 | 근거 |
 | --- | --- | --- |
+| 사용자 쪽 Nginx → Spring (베타) | 40s 이상 | Spring 응답(35s)보다 길게 잡아 Spring이 에러 응답을 돌려줄 수 있게 한다 (`architecture.md` 2.4) |
+| 사용자 쪽 ALB → Spring (실서비스) | idle timeout 120s | 위와 같다. 40s 이상이면 된다 (`architecture.md` 2.4) |
 | Spring → FastAPI 연결 | 3s | AI 서버가 꺼져 있으면 빨리 알아차린다 |
-| Spring → FastAPI 응답 | 35s | Nginx(30s)보다 길게 잡아 중간 절단을 피한다 |
-| Nginx → FastAPI | 30s | 1.1 · 1.4 |
+| Spring → FastAPI 응답 | 35s | AI 앞 Nginx(30s)보다 길게 잡아 중간 절단을 피한다 |
+| AI 앞 Nginx → FastAPI | 30s | 1.1 · 1.4 |
+| AI 서버 요청 전체 | 27s | 재시도 포함. Nginx 30s보다 먼저 응답한다 (1.4) |
 | FastAPI → LLM | 12s(판정) · 20s(답변) | 1.4 |
+- 끊기는 순서: AI 서버 27s < AI 앞 Nginx 30s < Spring 35s < 사용자 쪽 40s 이상. 안쪽이 먼저 끝나야 바깥쪽이 에러 응답을 받아 사용자에게 돌려줄 수 있다.
 - 응답 타임아웃은 **모든 엔드포인트 35s로 통일**한다.
 - 이유: 서버 다운은 연결 타임아웃(3s)에서 잡힌다. 35s를 다 기다리는 건 “접속은 됐는데 멈춘” 경우뿐이다. 엔드포인트별로 나누면 AI 쪽이 기능을 바꿀 때(예: `/v1/practice/blank` LLM 호출 0~1회) 정상 요청이 잘릴 위험이 더 크다.
 - 재검토: 특정 API의 지연이 문제가 되면 그 API만 따로 설정한다.
@@ -771,9 +777,9 @@ FastAPI ── 60초 안에 같은 키면 같은 응답 반환 (3.11)
 | 4 | 내부 토큰 생성·보관 담당. 변수 이름이 Spring `AI_INTERNAL_TOKEN`, FastAPI `INTERNAL_TOKEN`으로 다르고 값은 같아야 한다 | LLM, 클라우드 | **확정** — 양쪽 모두 `AI_INTERNAL_TOKEN`, 생성·보관 클라우드 (5.1, `env.md` 1·2절) |
 | 5 | 재시도 버튼은 같은 키, 프롬프트 수정 후 재제출은 새 키 | 프론트 | 확인 필요 |
 | 6 | `Retry-After`가 짧을 때(예: 3초 이하) Spring이 1회 자동 재시도할지 | 백엔드 | 보류 (429 로그 확인 후) |
-| 7 | **(LLM 제안 A) 요청 단위 시간 예산.** LLM 재시도를 포함하면 Nginx 30s를 넘는다 (1.4). FastAPI가 요청 기한을 두고 초과 시 재시도를 멈추고 `degraded`로 응답하는 안 (4.1, 1.4) | 백엔드, LLM | 제안 |
+| 7 | **(LLM 제안 A) 요청 단위 시간 예산.** LLM 재시도를 포함하면 Nginx 30s를 넘는다 (1.4). FastAPI가 요청 기한을 두고 초과 시 재시도를 멈추고 `degraded`로 응답하는 안 (4.1, 1.4) | 백엔드, LLM | **확정** — 27s. 재시도까지 합쳐 27s 안에 응답하고, 부족하면 `degraded`(200) (1.4, 4.1) |
 | 8 | **(LLM 제안 B) 멱등성 캐시 대상 + 재시도 키.** 실패 응답을 캐시하면 같은 키로 재시도해도 60초 동안 같은 실패만 받는다. **정상 200만 캐시하고 4xx·5xx·`degraded`는 캐시하지 않는 안** — Spring 캐시도 같은 규칙 필요. 현재 웹 클라이언트(`frontend/web/src/api/client.ts`)는 호출마다 새 키를 만들어, #5(재시도 버튼은 같은 키)를 유지하려면 호출하는 쪽이 키를 넘길 수 있는 옵션이 필요하다 (5.2, 4.2) | 백엔드, 프론트 | 제안 |
-| 9 | **(LLM 제안 C) Uvicorn 워커 2개와 메모리 캐시.** 워커마다 캐시가 따로라 중복을 못 막는다. 워커 1개 또는 공유 저장소 (5.2, `architecture.md` 2.6) | LLM, 클라우드 | 제안 |
+| 9 | **(LLM 제안 C) Uvicorn 워커 2개와 메모리 캐시.** 워커마다 캐시가 따로라 중복을 못 막는다. 워커 1개 또는 공유 저장소 (5.2, `architecture.md` 2.6) | LLM, 클라우드 | **확정** — 워커 1개. 메모리 캐시가 하나라 같은 키 중복을 막는다 (5.2) |
 | 10 | **(LLM 제안 D) Nginx가 직접 내는 응답의 대응.** Nginx 504(30s 절단)·413(1MB 초과)는 FastAPI `error` 봉투가 없다. 6.2 대응표에 추가 필요 (예: 둘 다 `AI_UNAVAILABLE`/`INTERNAL_ERROR`) | 백엔드, 클라우드 | **확정** — 6.2 "`error` 봉투 없는 응답" 행. 504 → `AI_UNAVAILABLE`, 413 → `INTERNAL_ERROR` (FastAPI 404·405·500도 같은 규칙) |
 | 11 | **(LLM 제안 E) `/health`·`/ready` 인증.** 헬스체크는 토큰 없이 허용할지 (3.2) | LLM, 클라우드 | **확정** — 토큰 없이 허용 (1.2, 3.2, 5.1) |
 | 12 | **(BE 제안) `GET /v1/tasks/{domain}` 응답 형식.** 온보딩 시작 API(KAN-91)용으로 3.14에 먼저 적었다. 필드 이름·과제 수(도메인당 1개)·같은 도메인이면 같은 과제를 주는지 확인 | LLM | **확정** — 3.14 형식 그대로 (필드 `task_id`·`situation`, 도메인당 1개, 같은 도메인이면 같은 과제) |
@@ -805,3 +811,5 @@ FastAPI ── 60초 안에 같은 키면 같은 응답 반환 (3.11)
 | 2026-12-24 | 3.14 LLM 확인 반영 (9장 12번 확정, 3.7 표 갱신) (KAN-91) | 백엔드 |
 | 2026-12-25 | 2.1 점검 모드는 Before/After 답변을 생성하지 않음(B/A 기록은 유지)을 명시, 3장 `/v1/generate/answers` 용도를 연습(회고)용 + 진단 답변 재생성으로 수정 (KAN-119) | 백엔드 |
 | 2026-12-26 | 2.1 점검 Before/After 기록의 판정 결과는 이벤트 참조임을 명시 (KAN-119 리뷰) | 백엔드 |
+| 2026-12-26 | LLM 확정 반영: 1.4 요청 전체 시간 예산 27s·모델 표시 삭제, 3.4 `answers` 재생성 경로, 3.11 알림 기준, 4.1 사용자 쪽·AI 서버 요청 전체 타임아웃과 끊기는 순서, 9장 7번·9번 확정 (KAN-120) | 백엔드 |
+| 2026-12-27 | 리뷰 반영: 3.11 판정 실패 기준 정의·`JUDGE_INVALID_JSON` 연속 10건 조건 삭제·로그에 `error_code` 추가, 4.1 사용자 쪽을 베타(Nginx)와 실서비스(ALB)로 구분 (KAN-120) | 백엔드 |
