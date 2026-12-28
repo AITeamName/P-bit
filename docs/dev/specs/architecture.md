@@ -104,6 +104,8 @@ flowchart TB
 
 베타는 비용을 줄이기 위해 위 구성 대신 **EC2 1대**로 시작한다. ALB·CloudFront·EC2 #2·RDS는 쓰지 않는다. 위 구성은 실서비스 목표로 두고, 실서비스 전에 다시 검토한다.
 
+베타는 test 환경(2.2)을 대체하지 않는다. **둘 다 유지하고 DB와 웹 배포를 나눈다.** test는 `develop`에 머지될 때마다 배포와 Flyway 마이그레이션이 실행되므로, 같은 DB를 쓰면 확인 중인 스키마 변경이 베타 사용자 데이터에 바로 적용된다.
+
 ```mermaid
 flowchart LR
   WB["웹 브라우저"] -->|"HTTPS"| V["Vercel<br/>frontend/web 정적 빌드"]
@@ -114,17 +116,18 @@ flowchart LR
     SP -->|"X-Internal-Token"| NA["Nginx<br/>AI 앞"]
     NA -->|"8001"| FA["FastAPI"]
   end
-  SP -->|"5432 · TLS"| N[("Neon Postgres")]
+  SP -->|"5432 · TLS"| N[("Neon Postgres<br/>베타 전용")]
   FA -->|"HTTPS"| LLM["외부 LLM API"]
 ```
 
 | 항목 | 베타 구성 |
 | --- | --- |
-| 웹 | Vercel 유지. rewrite 대상만 Render에서 베타 API 주소로 바꾼다 |
+| 웹 | Vercel에 베타용 프로젝트를 따로 만든다. rewrite 대상은 test가 Render, 베타가 베타 API 주소다. 지금은 `vercel.json`에 Render 주소가 고정되어 있어, 베타 구축 때 환경별로 나눈다 |
 | 서버 | EC2 1대에 Nginx · Spring Boot · FastAPI를 Docker로 함께 올린다 |
 | 서버 크기 | t3.small로 시작한다. 백엔드·AI 서버 부하를 측정해 부족하면 t3.medium으로 올린다 |
+| 메모리 제한 | Spring Boot 1GB (힙은 60%인 약 600MB) · FastAPI 512MB. 나머지 약 500MB는 Nginx와 OS가 쓴다 (t3.small 2GB 기준). 실제 사용량을 재서 조정한다 |
 | AI 서버 | Uvicorn 워커 1개 (인터페이스 명세 9장 9번) |
-| DB | Neon을 유지한다. 실서비스 전에 RDS로 옮긴다 |
+| DB | Neon에 베타용 프로젝트를 따로 만든다. test DB와 접속 정보도 나눈다. 실서비스 전에 RDS로 옮긴다 |
 | 도메인 | 커스텀 도메인을 구매한다 (이름 미정) |
 
 - 그림의 Nginx 두 개는 역할을 나눠 그린 것이다. 사용자 쪽과 AI 앞은 대기 시간이 달라 설정을 따로 둔다 (2.4 타임아웃).
@@ -147,7 +150,7 @@ flowchart LR
  
 - 웹과 API는 같은 도메인 하위에 둔다 (예: `pbit.com` / `api.pbit.com`). 운영은 HTTPS 필수. **도메인 구매가 AWS 착수 조건이다.**
 - ACM 인증서는 두 장: ALB용(서울), CloudFront용(us-east-1).
-- Google OAuth 리디렉션 URI는 환경별(test·dev·prod)로 등록한다.
+- Google OAuth 리디렉션 URI는 환경별(test·beta·dev·prod)로 등록한다. 베타 도메인이 정해지면 `GOOGLE_REDIRECT_URI`와 `WEB_ORIGIN`도 베타 주소로 넣는다.
 - 익스텐션 ID는 manifest `key`로 고정한다. CORS(`EXTENSION_ORIGIN`)와 `externally_connectable`이 ID에 묶여 있다. 고정용 비공개 키(.pem)는 저장소에 올리지 않는다.
  
 ### 2.6 단일 인스턴스 원칙
@@ -275,3 +278,4 @@ flowchart LR
 | 2026-12-02 | 2.6 메모리 값 목록에 Google 로그인 값 추가 (KAN-68 리뷰) | 백엔드(BE) |
 | 2026-12-26 | 2.4 내부 토큰의 개발용 값 전달 방법을 `docs/ops/env.md` 0절 참조로 변경 (KAN-118) | 클라우드(INFRA) |
 | 2026-12-27 | 2.1·2.3·2.4에 베타 구성(EC2 1대, Neon, ALB 없음)과 사용자 쪽 Nginx 타임아웃 추가, 2.3 LLM 공급자를 Anthropic으로 확정 (KAN-105) | 클라우드(INFRA) |
+| 2026-12-28 | 2.3에 test·베타 분리(DB, 웹 배포)와 컨테이너 메모리 제한 추가, 2.5 리디렉션 URI에 beta 추가 (KAN-105 리뷰) | 클라우드(INFRA) |
