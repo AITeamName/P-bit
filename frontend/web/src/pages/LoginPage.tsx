@@ -39,7 +39,7 @@ export default function LoginPage() {
   const location = useLocation()
   // Google 로그인 오류 문구: 서버가 주소에 붙인 error 값 또는 다른 화면이 넘긴 문구 (없으면 null)
   const errorKey = oauthErrorKey(searchParams.get('error'))
-  const bannerMessage = errorKey ? t(errorKey) : readLoginError(location.state)
+  const oauthError = errorKey ? t(errorKey) : readLoginError(location.state)
   // 입력값과 화면 상태 (바뀌면 화면이 다시 그려짐)
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -47,6 +47,9 @@ export default function LoginPage() {
   // 서버가 알려 준 입력칸별 오류 문구 (없으면 undefined)
   const [emailError, setEmailError] = useState<string | undefined>(undefined)
   const [passwordError, setPasswordError] = useState<string | undefined>(undefined)
+  // 입력칸에 해당하지 않는 이메일 로그인 오류 (계정 확인 실패, 서버 장애, 네트워크 끊김)
+  const [formError, setFormError] = useState<string | null>(null)
+  const bannerMessage = formError ?? oauthError // 제목 아래 배너 문구 (없으면 null)
 
   // 로그인 버튼 클릭, 입력창에서 Enter 시 실행
   async function handleSubmit(e: SubmitEvent<HTMLFormElement>) {
@@ -56,10 +59,11 @@ export default function LoginPage() {
     if (status === 'loading') return
     setSubmitting(true)
     // 이메일로 다시 시도하면 지난 Google 로그인 오류 배너 제거 (주소의 error와 넘어온 문구를 지움)
-    if (bannerMessage) navigate('/login', { replace: true })
+    if (oauthError) navigate('/login', { replace: true })
     // 이전 오류 문구 삭제
     setEmailError(undefined)
     setPasswordError(undefined)
+    setFormError(null)
     try {
       // 서버에 로그인 요청 (아직 통행증이 없어서 auth: false로 토큰을 붙이지 않음)
       const res = await api.post<LoginResponse>('/auth/login', { email, password }, { auth: false })
@@ -77,8 +81,8 @@ export default function LoginPage() {
         setEmailError(emailReason)
         setPasswordError(passwordReason)
       } else {
-        // 입력칸에 해당하지 않는 오류는 비밀번호 칸 아래에 표시 (서버 문구가 없으면 기본 문구)
-        setPasswordError(getUserMessage(error, t('error.fallback')))
+        // 입력칸에 해당하지 않는 오류는 제목 아래 배너로 표시 (서버 문구가 없으면 기본 문구)
+        setFormError(getUserMessage(error, t('error.fallback')))
       }
     } finally {
       // 성공이든 실패든 요청이 끝나면 버튼을 다시 누를 수 있게 복구
