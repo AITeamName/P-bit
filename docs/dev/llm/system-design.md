@@ -219,7 +219,7 @@ flowchart TB
     SB -->|"서버 내부 통신 · X-Internal-Token · X-Request-Id · Idempotency-Key"| NG["Nginx (AI 앞)<br/>proxy_read_timeout 30s · body 1MB"]
     NG --> FA["FastAPI + Uvicorn :8001<br/>판정 · 조립 · 문장 생성 · 모호표현 검출<br/>Stateless · 루브릭 YAML 이미지 포함"]
   end
-  DB[("PostgreSQL 16<br/>단일 로그 스트림")]
+  DB[("Neon Postgres<br/>베타 전용 · 단일 로그 스트림")]
   LLM["Anthropic API"]
 
   EX --> UN
@@ -407,4 +407,4 @@ FastAPI 응답을 화면에 쓰는 쪽(Spring·프론트)이 놓치기 쉬운 �
 | 2026-11-21 | MVP 계획(`docs/planning/mvp.md`) 결정 반영: 미결정 #5 신고 vs 실측 표시 확정, #8 레이더 MVP 범위 밖, #9 배지·다음 목표 Could | LLM |
 | 2026-11-24 | 4.2 Before/After 생성 구간의 LLM·클라우드 역할 분담 명시 (PR #24 리뷰) | LLM |
 | 2026-11-24 | 2.1 점검 시작 조건을 "모드 선택 없이, 붙여넣고 [코칭 받기]"로 수정 — MVP 계획 3.4와 맞춤 (PR #24 리뷰) | LLM |
-| 2026-12-29 | 점검의 Before/After 답변 생성 제거(2.1·2.3·4.1), 베타 EC2 1대 구성과 LLM 공급자 Anthropic 반영(3.1), 응답 시간 상한을 27s로 수정(4.2), 7장 6번 `기타` 도메인 MVP 제외 확정 (KAN-123) | LLM |
+| 2026-12-29 | 점검의 Before/After 답변 생성 제거(2.1·2.3·4.1), 베타 EC2 1대 구성·베타 DB Neon과 LLM 공급자 Anthropic 반영(3.1), 응답 시간 상한을 27s로 수정(4.2), 7장 6번 `기타` 도메인 MVP 제외 확정 (KAN-123) | LLM |
