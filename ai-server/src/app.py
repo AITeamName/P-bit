@@ -18,7 +18,7 @@ from src.auth import InternalTokenMiddleware
 from src.config import Settings, get_settings
 from src.errors import register_error_handlers
 from src.middleware import RequestIdMiddleware
-from src.routers import health
+from src.routers import ambiguity, health
 from src.services.rubric import RUBRIC_ROOT, Rubric, RubricLoadError, load_rubric
 
 logger = logging.getLogger(__name__)
@@ -42,6 +42,7 @@ def create_app(settings: Settings | None = None, rubric_root: Path = RUBRIC_ROOT
     app.state.settings = settings
     app.state.rubric = _load_rubric_or_none(settings.rubric_version, rubric_root)
     app.include_router(health.router)
+    app.include_router(ambiguity.router)
     register_error_handlers(app)
 
     # 나중에 추가한 미들웨어가 바깥에서 먼저 실행된다.
