@@ -8,7 +8,7 @@ from typing import Any
 
 import pytest
 
-from src.services.metrics import Fulfillment, compute_fulfillment
+from src.services.metrics import Fulfillment, LevelGate, compute_fulfillment, gate_level
 from src.services.rubric import Rubric, load_rubric
 
 VERSION = "v1.0"
@@ -85,3 +85,56 @@ def test_fulfillment_rejects_extra_key(rubric: Rubric) -> None:
 
     with pytest.raises(ValueError, match="priority"):
         compute_fulfillment(present, rubric)
+
+
+# --- 레벨 게이트 ---
+
+
+@pytest.mark.parametrize(
+    ("count", "level", "next_min"),
+    [
+        (0, "beginner", 2),
+        (1, "beginner", 2),
+        (2, "intermediate", 4),
+        (3, "intermediate", 4),
+        (4, "advanced", None),
+        (5, "advanced", None),
+        (6, "advanced", None),
+    ],
+)
+def test_gate_by_count(rubric: Rubric, count: int, level: str, next_min: int | None) -> None:
+    result = gate_level(count, rubric)
+
+    assert result == LevelGate(measured_level=level, next_level_min_count=next_min)
+
+
+def test_gate_degraded_is_empty(rubric: Rubric) -> None:
+    assert gate_level(None, rubric) == LevelGate(measured_level=None, next_level_min_count=None)
+
+
+def test_degraded_fulfillment_gives_empty_level(rubric: Rubric) -> None:
+    # 판정 실패 흐름: 충족률이 비면 레벨도 비어 있다 (model-design.md 1.10)
+    fulfillment = compute_fulfillment(None, rubric)
+
+    assert gate_level(fulfillment.fulfilled_count, rubric) == LevelGate(
+        measured_level=None, next_level_min_count=None
+    )
+
+
+@pytest.mark.parametrize("count", [-1, 7])
+def test_gate_rejects_count_out_of_range(rubric: Rubric, count: int) -> None:
+    with pytest.raises(ValueError, match=str(count)):
+        gate_level(count, rubric)
+
+
+def test_gate_follows_rubric_thresholds(rubric: Rubric) -> None:
+    # 임계값을 0 / 3 / 5로 올리면 같은 충족 수의 레벨이 내려간다 (코드에 임계값 없음)
+    data: dict[str, Any] = rubric.model_dump()
+    data["levels"]["thresholds"]["default"] = {"beginner": 0, "intermediate": 3, "advanced": 5}
+    shifted = Rubric.model_validate(data)
+
+    assert gate_level(2, rubric) == LevelGate(measured_level="intermediate", next_level_min_count=4)
+    assert gate_level(2, shifted) == LevelGate(measured_level="beginner", next_level_min_count=3)
+    assert gate_level(4, shifted) == LevelGate(
+        measured_level="intermediate", next_level_min_count=5
+    )
