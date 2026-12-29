@@ -218,7 +218,7 @@ erDiagram
 | ended_at | TIMESTAMPTZ | | Y | | 시행 종료 시각. NULL이면 종료되지 않음 |
 
 - UNIQUE (code, version). 현재 약관 = 시행일(`effective_at`)이 지났고 종료(`ended_at`) 전인 약관 중 code별 effective_at 최신
-- 약관을 더 쓰지 않으면 행을 지우지 않고 `ended_at`을 채운다. `user_term_agreements`가 약관 행을 참조하므로 동의 기록이 남는다
+- 약관을 더 쓰지 않으면 행을 지우지 않고 `ended_at`을 채운다. 그 code의 모든 version 행에 같이 채운다 (최신 행만 채우면 이전 version이 다시 현재 약관이 된다). `user_term_agreements`가 약관 행을 참조하므로 동의 기록이 남는다
 - 가입 약관 (WEB-JOIN-01): SERVICE · PRIVACY · AGE_14, 모두 필수. MARKETING은 2026-11-01에 종료 (KAN-110)
 - 문구를 바꾸면 기존 행을 고치지 않고 새 Flyway 버전으로 새 version 행을 추가한다.
 
