@@ -15,7 +15,7 @@ import jakarta.validation.constraints.Size;
 
 // 이메일은 받지 않는다. Google이 인증한 값을 signupToken으로 찾는다
 public record OAuthSignupRequest(
-	@Schema(description = "/join/nickname 주소의 signupToken (10분, 1회용)")
+	@Schema(description = "Google 신규 회원 이동 주소(/join/terms)의 signupToken (10분, 1회용. 약관 동의·닉네임 입력 시간 포함)")
 	@NotBlank(message = "signupToken이 필요해요") String signupToken,
 
 	@Schema(description = "2~20자, 앞뒤 공백 불가", example = "도현")

@@ -89,7 +89,7 @@ class OAuthSignupServiceTest {
 				SELECT t.code, a.agreed FROM user_term_agreements a JOIN terms t ON t.id = a.term_id
 				WHERE a.user_id = ? ORDER BY t.id""", result.userId());
 		assertThat(agreements).extracting(row -> row.get("code") + ":" + row.get("agreed"))
-			.containsExactly("SERVICE:true", "PRIVACY:true", "MARKETING:false");
+			.containsExactly("SERVICE:true", "PRIVACY:true", "AGE_14:true");
 
 		assertThat(jwtTokenProvider.parse(result.accessToken()).userId()).isEqualTo(result.userId());
 		assertThat(result.onboardingCompleted()).isFalse();
@@ -117,6 +117,18 @@ class OAuthSignupServiceTest {
 	@Test
 	void 필수_약관에_동의하지_않으면_REQUIRED_TERMS_NOT_AGREED() {
 		assertError(issueToken(PROFILE), "도현", false, ErrorCode.REQUIRED_TERMS_NOT_AGREED);
+	}
+
+	@Test
+	void 만_14세_이상에_동의하지_않으면_REQUIRED_TERMS_NOT_AGREED() {
+		OAuthSignupRequest request = new OAuthSignupRequest(issueToken(PROFILE), "도현", List.of(
+			new Agreement(TermCode.SERVICE, true), new Agreement(TermCode.PRIVACY, true),
+			new Agreement(TermCode.AGE_14, false)));
+
+		assertThatThrownBy(() -> oAuthSignupService.signup(request, BROWSER))
+			.isInstanceOf(BusinessException.class)
+			.extracting(e -> ((BusinessException) e).getErrorCode())
+			.isEqualTo(ErrorCode.REQUIRED_TERMS_NOT_AGREED);
 	}
 
 	@Test
@@ -159,7 +171,8 @@ class OAuthSignupServiceTest {
 
 	private SignupResult signup(String token, String nickname, boolean privacyAgreed) {
 		return oAuthSignupService.signup(new OAuthSignupRequest(token, nickname, List.of(
-			new Agreement(TermCode.SERVICE, true), new Agreement(TermCode.PRIVACY, privacyAgreed))), BROWSER);
+			new Agreement(TermCode.SERVICE, true), new Agreement(TermCode.PRIVACY, privacyAgreed),
+			new Agreement(TermCode.AGE_14, true))), BROWSER);
 	}
 
 	private void assertError(String token, String nickname, boolean privacyAgreed, ErrorCode errorCode) {
