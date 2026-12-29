@@ -1,6 +1,6 @@
 # 배포 절차 — CI/CD 파이프라인과 롤백
  
-> 담당: 클라우드(INFRA) · 최종 수정: 2026-12-05
+> 담당: 클라우드(INFRA) · 최종 수정: 2026-12-29
 > 인프라 구성은 `docs/dev/specs/architecture.md`, 환경변수는 `docs/ops/env.md` 참고.
  
 | 단계 | 상태 |
@@ -77,7 +77,7 @@ flowchart LR
  
 ## 3. CD — AWS (보류)
  
-결정 항목(도메인, 계정·예산, LLM 공급자)이 정해지면 `.github/workflows/deploy.yml`로 추가한다. 설계는 클라우드 기술기획서 V0.3 3.2 기준.
+결정 항목(도메인, 계정·예산)이 정해지면 `.github/workflows/deploy.yml`로 추가한다. LLM 공급자는 Anthropic으로 확정했다. 설계는 클라우드 기술기획서 V0.3 3.2 기준.
  
 1. `main` 머지 시 Spring·FastAPI Docker 이미지를 빌드해 **ECR**에 올린다. AWS 로그인은 **GitHub OIDC 역할**로 하고 액세스 키를 저장하지 않는다.
 2. 이미지 태그는 **커밋 SHA**로 고정한다. FastAPI 이미지에 포함된 루브릭 YAML은 태그(커밋)로 추적하고, 실제 사용 버전은 `RUBRIC_VERSION`과 응답 `meta.rubric_version`으로 확인한다. 두 값이 다르면 배포하지 않는다.
