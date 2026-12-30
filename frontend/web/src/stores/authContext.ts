@@ -19,9 +19,10 @@ export type Session = {
 export type AuthContextValue = {
   status: AuthStatus
   userId: string | null // 로그인 전에는 null
+  nickname: string | null // 로그인 전이거나 아직 조회하지 못했으면 null
   onboardingCompleted: boolean
   signIn: (session: Session) => void // 로그인 성공 시 호출
-  signOut: () => void // 로그아웃, 로그인이 풀렸을 때 호출
+  logout: () => Promise<void> // 사용자가 로그아웃할 때 호출 (서버 로그아웃 후 로그인 상태를 비움)
 }
 
 // 보관함 본체 (처음 값은 null, AuthProvider가 실제 값 채움)
