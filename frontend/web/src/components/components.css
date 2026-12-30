@@ -211,3 +211,17 @@
   font: 700 24px/32px var(--font-sans);
   color: var(--purple-900);
 }
+.header-user { /* 닉네임과 로그아웃 버튼 (오른쪽 끝) */
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-width: 0; /* 화면이 좁으면 닉네임이 줄어들 수 있게 함 */
+  margin-left: auto;
+}
+.header-nickname { /* 자리가 모자라면 말줄임표 */
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font: 600 14px/22px var(--font-sans);
+  color: var(--gray-800);
+}
