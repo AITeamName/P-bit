@@ -249,6 +249,15 @@ def test_missing_levels_file_raises(rubric_root: Path) -> None:
         load_rubric(VERSION, root=rubric_root)
 
 
+def test_non_utf8_file_raises(rubric_root: Path) -> None:
+    # UTF-8이 아닌 파일(예: CP949로 저장)도 RubricLoadError여야 앱이 뜬다 (PR 72 리뷰)
+    path = rubric_root / VERSION / AMBIGUITY_FILE
+    path.write_bytes(path.read_text(encoding="utf-8").encode("cp949"))
+
+    with pytest.raises(RubricLoadError):
+        load_rubric(VERSION, root=rubric_root)
+
+
 def test_yaml_syntax_error_raises(rubric_root: Path) -> None:
     (rubric_root / VERSION / STRUCTURE_FILE).write_text("elements: [\n", encoding="utf-8")
 

@@ -212,6 +212,9 @@ def _read_yaml(version_dir: Path, relative: Path, version: str) -> dict[str, Any
             data = yaml.safe_load(file)
     except OSError as error:
         raise RubricLoadError(f"[{version}] {relative}을 읽을 수 없다: {error}") from error
+    except UnicodeDecodeError as error:
+        # ValueError 계열이라 위 두 처리에 걸리지 않는다
+        raise RubricLoadError(f"[{version}] {relative}이 UTF-8이 아니다: {error}") from error
     except yaml.YAMLError as error:
         raise RubricLoadError(f"[{version}] {relative}의 YAML 문법 오류: {error}") from error
 
