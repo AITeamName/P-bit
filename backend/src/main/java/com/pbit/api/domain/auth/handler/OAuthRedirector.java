@@ -26,8 +26,9 @@ public class OAuthRedirector {
 		redirect(request, response, "/auth/callback", "code", code);
 	}
 
+	// 신규 회원은 약관 동의 화면부터 거친다. 웹이 signupToken을 닉네임 화면(/join/nickname)으로 넘긴다 (WEB-JOIN-01 → 02B)
 	void toSignup(HttpServletRequest request, HttpServletResponse response, String signupToken) throws IOException {
-		redirect(request, response, "/join/nickname", "signupToken", signupToken);
+		redirect(request, response, "/join/terms", "signupToken", signupToken);
 	}
 
 	void toEmailExists(HttpServletRequest request, HttpServletResponse response) throws IOException {
