@@ -4,6 +4,7 @@
 - v1.0 사전으로 만들 수 없는 규칙은 테스트 안에서 만든 작은 사전으로 확인한다.
 """
 
+import time
 import unicodedata
 from pathlib import Path
 from typing import Any
@@ -108,6 +109,20 @@ def test_pattern_span_keeps_trailing_period(rules: Ambiguity) -> None:
     result = detect("이 구조가 맞는 것 같아.", rules)
 
     assert _spans(result) == [("것 같아.", 9, 14, "hedge")]
+
+
+def test_long_digit_input_finishes_quickly(rules: Ambiguity) -> None:
+    # 취소 패턴(\d+…)은 숫자가 길게 이어지면 검색 한 번이 무겁다.
+    # 후보마다 다시 검색하면 4000자에서 수십 초가 걸리므로,
+    # 카테고리별로 한 번만 검사해야 한다 (PR 72 리뷰)
+    text = "짧게" * 1000 + "1" * 2000  # 4000자, 단위가 없어 취소되지 않는다
+
+    start = time.perf_counter()
+    result = detect(text, rules)
+    elapsed = time.perf_counter() - start
+
+    assert len(result.hits) == 1000
+    assert elapsed < 2.0
 
 
 # --- 작은 사전으로 확인하는 규칙 ---

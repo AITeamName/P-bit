@@ -41,13 +41,16 @@ class _Candidate:
 
 def detect(text: str, rules: Ambiguity) -> AmbiguityResult:
     exceptions = _exception_spans(text, rules)
+    found = _find_candidates(text, rules)
+    # 3단계: 숫자·단위 분량 표현이 원문 어디에든 있으면 그 카테고리 후보를 모두 버린다.
+    # 취소 검사는 원문 전체 검색이라, 후보마다가 아니라 후보가 있는 카테고리마다 한 번만 한다
+    cancelled = {rule for rule in {c.rule for c in found} if _is_cancelled(text, rules, rule)}
     candidates = [
         candidate
-        for candidate in _find_candidates(text, rules)
+        for candidate in found
         # 3단계: 예외 구간과 한 글자라도 겹치면 카테고리와 관계없이 버린다
         if not any(candidate.overlaps(start, end) for start, end in exceptions)
-        # 3단계: 숫자·단위 분량 표현이 원문 어디에든 있으면 그 카테고리 후보를 모두 버린다
-        and not _is_cancelled(text, rules, candidate.rule)
+        and candidate.rule not in cancelled
     ]
     chosen = _resolve_overlaps(candidates)
 
