@@ -26,11 +26,12 @@ uv run --directory ai-server pytest -q
 ai-server/
 ├─ src/
 │  ├─ main.py                  ← uvicorn entry point (app = create_app())
-│  ├─ app.py                   ← create_app: settings, routers, error handlers, middleware
+│  ├─ app.py                   ← create_app: settings, rubric loading, routers, error handlers, middleware
 │  ├─ config.py                ← environment settings (docs/ops/env.md 2절)
 │  ├─ middleware.py            ← request ID (X-Request-Id)
 │  ├─ auth.py                  ← internal token check (X-Internal-Token)
 │  ├─ errors.py                ← error codes, error envelope, exception handlers
+│  ├─ dependencies.py          ← shared FastAPI dependencies (loaded rubric, 503 if missing)
 │  ├─ routers/                 ← endpoints (interfaces.md 3장)
 │  ├─ services/                ← judgment, metrics, rubric loading
 │  └─ schemas/                 ← request/response models (the contract)
