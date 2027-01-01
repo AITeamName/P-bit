@@ -15,7 +15,7 @@ spring:
       # 요청이 없으면 DB 연결을 모두 닫는다. Neon은 5분 동안 사용이 없어야 쉬는데,
       # 기본값은 연결 10개를 유지하며 2분마다 확인 신호를 보내 무료 사용 시간을 쓴다
       minimum-idle: 0
-      idle-timeout: 2m
+      idle-timeout: 120000 # 2분. 밀리초 숫자만 받는다
       keepalive-time: 0
   jpa:
     open-in-view: false
