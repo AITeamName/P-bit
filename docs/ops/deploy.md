@@ -91,7 +91,7 @@ flowchart LR
 | 2 | 새 Flyway 마이그레이션이 있으면 베타 DB를 `pg_dump`로 백업한다. 첫 배포는 DB가 비어 있어 제외한다 |
 | 3 | 백엔드·AI 서버 이미지를 `linux/amd64`로 빌드해 **ECR**에 올린다 |
 | 4 | SSM Session Manager로 서버에 접속해 이미지를 받고 컨테이너를 다시 띄운다. 환경변수는 이때 Parameter Store에서 읽는다 |
-| 5 | `/actuator/health`가 정상인지 확인한다 |
+| 5 | `/actuator/health`가 정상인지 확인한다. AI 서버는 `GET /v1/rubric/version`이 200이고 `rubric_version`이 이번에 배포하려는 루브릭 버전과 같은지 확인한다 (루브릭을 읽지 못하면 `/health`가 200이어도 이 요청은 503) |
 
 - **환경변수 변경:** Parameter Store 값을 바꾼 뒤 4번을 다시 해야 적용된다.
 - **롤백:** 직전 정상 커밋의 SHA로 4·5번을 다시 한다. DB 마이그레이션은 되돌아가지 않는다 (4장).
