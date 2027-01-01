@@ -1,6 +1,6 @@
 # 환경변수 목록 — 서비스별 `.env` 키와 GitHub Secrets
  
-> 담당: 클라우드(INFRA) · 최종 수정: 2026-12-29
+> 담당: 클라우드(INFRA) · 최종 수정: 2027-01-01
 > 출처: 백엔드 기술기획서 v1.1 3.2, LLM 모델 설계서 v1.0, 저장소의 `.env.example` 파일들
  
 ## 0. 비밀값 규칙 (꼭 지킬 것)
@@ -88,9 +88,12 @@
 | local | 루트 `.env` (5장) 또는 IDE 실행 설정 | `frontend/web/.env.local` |
 | CI | `ci.yml`의 `env:` (더미 값) | `ci.yml`의 `env:` (더미 값) |
 | 테스트 환경 (KAN-61) | Render → Environment | Vercel → Settings → Environment Variables |
-| AWS (보류) | SSM Parameter Store `/pbit/{env}/...` (SecureString) | 빌드 시 주입 |
+| 베타 (AWS, KAN-132) | SSM Parameter Store `/pbit/beta/{키 이름}` (SecureString). AI 서버 값도 같은 위치에 둔다 | Vercel 베타용 프로젝트 → Settings → Environment Variables (프로젝트 생성 예정) |
+| dev / prod (AWS, 보류) | SSM Parameter Store `/pbit/{env}/{키 이름}` (SecureString) | 빌드 시 주입 |
  
-> 테스트 환경 값은 **로컬·운영과 다른 값**을 쓴다 (특히 `JWT_SECRET`, `DB_PASSWORD`).
+> 테스트 환경 값은 **로컬·운영과 다른 값**을 쓴다 (특히 `JWT_SECRET`, `DB_PASSWORD`). 베타도 테스트 환경과 다른 값을 쓴다.
+>
+> Parameter Store 값을 바꾸면 다시 배포해야 컨테이너에 적용된다 (`docs/ops/deploy.md` 3.1).
 >
 > Render·Vercel에서 값을 바꿀 때는 **칸을 완전히 비운 뒤** 붙여넣고, 저장 전에 전체 값이 들어갔는지 확인한다. 기존 값 옆에 붙어 들어가면 값이 망가져도 앱은 정상 기동해서 원인을 찾기 어렵다.
  
