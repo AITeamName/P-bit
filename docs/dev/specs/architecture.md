@@ -43,8 +43,8 @@ flowchart LR
 | --- | --- | --- | --- | --- |
 | local | 개발자 PC (`docker-compose`: DB만 컨테이너, 앱은 IntelliJ) | 개발 | ✅ 사용 중 | 각자 `.env` (커밋 금지) |
 | CI | GitHub Actions (PostgreSQL 서비스 컨테이너) | PR마다 빌드·테스트 | ✅ 사용 중 | `ci.yml`의 더미 값 |
-| test | Vercel + Render + Neon (무료) | 디자이너 화면 확인 | 🔨 구축 중 (KAN-61) | 각 서비스 대시보드 환경변수 |
-| beta | AWS 서울 리전, EC2 1대 (웹은 Vercel) | 외부 테스트·베타 | 📋 구축 예정 (KAN-105) | SSM Parameter Store |
+| test | Vercel + Render + Neon (무료) | 디자이너 화면 확인 | ✅ 사용 중 (KAN-61) | 각 서비스 대시보드 환경변수 |
+| beta | AWS 서울 리전, EC2 1대 (웹은 Vercel) | 외부 테스트·베타 | 🔨 구축 중 (KAN-105) | SSM Parameter Store |
 | dev / prod | AWS 서울 리전 | 통합 테스트 / 파일럿 | ⏸ 보류 (11/12 회의) | SSM Parameter Store |
  
 배포 절차는 `docs/ops/deploy.md`, 환경변수 목록은 `docs/ops/env.md` 참고.
@@ -65,7 +65,7 @@ flowchart LR
 | 웹 | Vercel Hobby | 비상업·개인 용도만, 팀 협업 기능 없음 → 배포 계정 1개로 운영 |
 | 백엔드 | Render Free Web Service | 15분 요청 없으면 잠듦, 깨어나는 데 약 2~3분 (실측, `docs/ops/deploy.md` 참고) · 월 750시간 |
 | DB | Neon Free | 기간 제한 없음 · 프로젝트당 1GB · 복원 가능 기간 6시간 |
-| AI 서버 | — | `ai-server` 코드가 생기면 추가 |
+| AI 서버 | — | test에는 배포하지 않는다. 베타 서버에서 실행한다 (2.3 베타 구성) |
  
 구축 시 지킬 것:
  
@@ -78,7 +78,7 @@ flowchart LR
  
 ### 2.3 목표: AWS 운영 환경 (보류)
  
-결정 대기 항목(도메인 구매, AWS 계정·예산)이 정해지면 착수한다. LLM 공급자는 Anthropic으로 확정했다. 상세 근거는 클라우드 기술기획서 V0.3.
+실서비스용 구성이다. 지금은 아래 베타 구성을 먼저 구축하고, 이 구성은 실서비스 전에 다시 검토한다. AWS 계정·예산과 도메인 구매는 확정했고, 도메인 이름은 미정이다 (12/30 회의 기준). LLM 공급자는 Anthropic으로 확정했다. 상세 근거는 클라우드 기술기획서 V0.3.
  
 ```mermaid
 flowchart TB
@@ -100,7 +100,7 @@ flowchart TB
 | 데이터 | RDS PostgreSQL 16 | private subnet, 저장 암호화, 자동 백업 7일 + PITR, 삭제 방지 |
 | 운영 | CloudWatch · ECR · Budgets · CloudTrail · Parameter Store | 로그·경보, 이미지 저장, 예산 경보, 감사, 비밀값 |
  
-#### 베타 구성 (구축 예정, KAN-105)
+#### 베타 구성 (구축 중, KAN-105)
 
 베타는 비용을 줄이기 위해 위 구성 대신 **EC2 1대**로 시작한다. ALB·CloudFront·EC2 #2·RDS는 쓰지 않는다. 위 구성은 실서비스 목표로 두고, 실서비스 전에 다시 검토한다.
 
@@ -148,7 +148,7 @@ flowchart LR
  
 기준은 이 문서 3.4. 인프라는 이를 다음처럼 반영한다.
  
-- 웹과 API는 같은 도메인 하위에 둔다 (예: `pbit.com` / `api.pbit.com`). 운영은 HTTPS 필수. **도메인 구매가 AWS 착수 조건이다.**
+- 웹과 API는 같은 도메인 하위에 둔다 (예: `pbit.com` / `api.pbit.com`). 운영은 HTTPS 필수. 도메인은 구매하기로 확정했고 이름은 미정이다. **HTTPS 적용과 익스텐션 제출 전에 이름을 정해야 한다.**
 - ACM 인증서는 두 장: ALB용(서울), CloudFront용(us-east-1).
 - Google OAuth 리디렉션 URI는 환경별(test·beta·dev·prod)로 등록한다. 베타 도메인이 정해지면 `GOOGLE_REDIRECT_URI`와 `WEB_ORIGIN`도 베타 주소로 넣는다.
 - 익스텐션 ID는 manifest `key`로 고정한다. CORS(`EXTENSION_ORIGIN`)와 `externally_connectable`이 ID에 묶여 있다. 고정용 비공개 키(.pem)는 저장소에 올리지 않는다.
@@ -279,3 +279,4 @@ flowchart LR
 | 2026-12-26 | 2.4 내부 토큰의 개발용 값 전달 방법을 `docs/ops/env.md` 0절 참조로 변경 (KAN-118) | 클라우드(INFRA) |
 | 2026-12-27 | 2.1·2.3·2.4에 베타 구성(EC2 1대, Neon, ALB 없음)과 사용자 쪽 Nginx 타임아웃 추가, 2.3 LLM 공급자를 Anthropic으로 확정 (KAN-105) | 클라우드(INFRA) |
 | 2026-12-28 | 2.3에 test·베타 분리(DB, 웹 배포)와 컨테이너 메모리 제한 추가, 2.5 리디렉션 URI에 beta 추가 (KAN-105 리뷰) | 클라우드(INFRA) |
+| 2027-01-01 | 2.1·2.2의 test·beta 상태와 test의 AI 서버 설명, 2.3·2.5의 결정 현황(AWS 계정·예산, 도메인) 갱신 (KAN-129) | 클라우드(INFRA) |
