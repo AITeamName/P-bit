@@ -1,0 +1,10 @@
+[Unit]
+Description=Daily P-bit beta DB backup (04:00 KST)
+
+[Timer]
+OnCalendar=*-*-* 19:00:00 UTC
+# 서버가 꺼져 있어 놓친 백업은 켜진 뒤 바로 실행한다
+Persistent=true
+
+[Install]
+WantedBy=timers.target
