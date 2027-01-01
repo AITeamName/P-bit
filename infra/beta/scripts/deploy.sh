@@ -45,12 +45,18 @@ aws ecr get-login-password | docker login --username AWS --password-stdin "$regi
 
 compose() { docker compose -f docker-compose.yml "$@"; }
 compose pull --quiet
+
+# Nginx 설정에 오류가 있으면 실행 중인 컨테이너를 건드리기 전에 멈춘다
+compose run --rm --no-deps -T nginx nginx -t -q || die "nginx/default.conf에 오류가 있습니다"
+
 if ! compose up -d --wait --wait-timeout 240 --remove-orphans; then
   compose ps
   die "컨테이너가 정상 상태가 되지 않았습니다. docker logs <컨테이너 이름>으로 확인해 주세요"
 fi
+# 설정 파일 내용만 바뀌면 compose는 Nginx를 그대로 둔다. 새 설정이 적용되도록 항상 다시 만든다 (1~2초 끊김)
+compose up -d --no-deps --force-recreate nginx
 compose ps
 
 # DB 연결까지 포함한 상태. 배포할 때 한 번만 부른다 (계속 부르면 Neon 무료 사용 시간을 쓴다)
-curl -fsS --max-time 30 http://127.0.0.1/actuator/health > /dev/null || die "/actuator/health가 정상이 아닙니다"
+curl -fsS --retry 5 --retry-delay 2 --retry-all-errors --max-time 30 http://127.0.0.1/actuator/health > /dev/null || die "/actuator/health가 정상이 아닙니다"
 echo "배포 완료: $TAG"
