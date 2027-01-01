@@ -1,0 +1,83 @@
+# 베타 서버(EC2 1대)용 컨테이너 구성 — Nginx · 백엔드 · AI 서버 (KAN-130)
+# 로컬 확인 방법: 같은 폴더의 README.md. 저장소 루트의 docker-compose.yml은 로컬 DB용이라 서로 관계없다
+#
+# 요청 흐름: 인터넷 → nginx(80·443) → backend(8080) → nginx(8081, 내부 전용) → ai-server(8001)
+#
+# 값은 이 파일에 적지 않는다. 셸 환경변수나 .env에서 읽는다 (키 설명: docs/ops/env.md)
+# - ${KEY:?} : 값이 없으면 기동하지 않고 어떤 키가 없는지 알려 준다
+# - KEY:     : 값이 있을 때만 컨테이너에 전달한다 (선택 값)
+name: pbit-beta
+
+x-common: &common
+  # 컨테이너가 죽거나 서버가 다시 켜지면 저절로 다시 뜬다 (직접 stop한 경우는 제외)
+  restart: unless-stopped
+  # 로그가 디스크(20GB)를 채우지 않게 컨테이너마다 최대 30MB만 남긴다
+  logging:
+    driver: json-file
+    options:
+      max-size: 10m
+      max-file: "3"
+
+services:
+  nginx:
+    <<: *common
+    image: nginx:1.30-alpine
+    # 서버 밖으로 여는 포트는 여기뿐이다. 8080·8081·8001은 여기에 추가하지 않는다
+    ports:
+      - "80:80"
+      - "443:443" # 인증서를 넣기 전까지는 받는 설정이 없어 접속되지 않는다 (도메인 결정 후 추가)
+    volumes:
+      - ./nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+
+  backend:
+    <<: *common
+    image: ${BACKEND_IMAGE:?}
+    mem_limit: 1g
+    # 멈출 때 처리 중인 요청을 기다린다. AI 응답을 최대 35초 기다리므로 그보다 길게 둔다 (Docker 기본값 10초)
+    stop_grace_period: 40s
+    environment:
+      SPRING_PROFILES_ACTIVE: ${SPRING_PROFILES_ACTIVE:?}
+      SPRING_DATASOURCE_URL: ${SPRING_DATASOURCE_URL:?}
+      SPRING_DATASOURCE_USERNAME: ${SPRING_DATASOURCE_USERNAME:?}
+      SPRING_DATASOURCE_PASSWORD: ${SPRING_DATASOURCE_PASSWORD:?}
+      JWT_SECRET: ${JWT_SECRET:?}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:?}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:?}
+      GOOGLE_REDIRECT_URI:
+      WEB_ORIGIN: ${WEB_ORIGIN:?}
+      EXTENSION_ORIGIN:
+      # ai-server를 직접 부르지 않고 AI 앞 Nginx를 거친다
+      AI_BASE_URL: http://nginx:8081
+      AI_INTERNAL_TOKEN: ${AI_INTERNAL_TOKEN:?}
+    healthcheck:
+      # HTTP 응답이 오는지만 본다. /actuator/health는 부를 때마다 DB에 질의해서,
+      # 계속 부르면 Neon이 쉬지 못하고 무료 사용 시간을 쓴다
+      test: ["CMD", "curl", "-s", "-o", "/dev/null", "http://127.0.0.1:8080/"]
+      interval: 30s
+      timeout: 5s
+      start_period: 120s
+      start_interval: 3s
+
+  ai-server:
+    <<: *common
+    image: ${AI_IMAGE:?}
+    mem_limit: 512m
+    # 요청 하나를 최대 27초 처리하므로 그보다 길게 둔다
+    stop_grace_period: 30s
+    # command를 적지 않는다. 워커 1개 실행은 ai-server/Dockerfile의 CMD가 정한다
+    environment:
+      AI_INTERNAL_TOKEN: ${AI_INTERNAL_TOKEN:?}
+      RUBRIC_VERSION: ${RUBRIC_VERSION:?}
+      LLM_API_KEY: ${LLM_API_KEY:?}
+      LLM_MODEL_JUDGE: ${LLM_MODEL_JUDGE:?}
+      LLM_MODEL_ANSWER: ${LLM_MODEL_ANSWER:?}
+      LLM_TIMEOUT_JUDGE_SEC:
+      LLM_TIMEOUT_ANSWER_SEC:
+      LLM_MAX_RETRY:
+      LOG_LEVEL:
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/health', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      start_period: 30s
+      start_interval: 3s
