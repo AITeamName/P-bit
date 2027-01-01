@@ -10,6 +10,8 @@
   "login.google": "",
   "login.noAccount": "",
   "login.signup": "",
+  "login.emailExists": "",
+  "login.oauthFailed": "",
   "terms.title": "",
   "terms.subtitle": "",
   "terms.agreeAll": "",
