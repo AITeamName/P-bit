@@ -41,5 +41,16 @@
   "signup.nicknameDuplicated": "이미 사용중인 닉네임입니다. 다른 닉네임을 입력해주세요.",
   "signup.passwordInvalid": "영문, 숫자, 특수문자를 포함해 8~20자로 입력해주세요.",
   "signup.passwordMismatch": "비밀번호가 일치하지 않습니다.",
+  "common.loading": "불러오는 중입니다.",
+  "onboarding.progressLabel": "온보딩 진행 단계",
+  "onboarding.progressValue": "{total}단계 중 {step}단계",
+  "onboarding.prev": "이전",
+  "onboarding.next": "다음",
+  "onboarding.purposeTitle": "평소에 주로 어떤 목적으로 AI를 사용하시나요?",
+  "onboarding.levelTitle": "스스로 AI를 얼마나 잘 다룬다고 생각하시나요?",
+  "onboarding.promptTitle": "아래의 상황을 참고하여 프롬프트를 작성해보세요.",
+  "onboarding.elementsTitle": "이 프롬프트에서 무엇이 가장 중요하다고 생각하나요? (복수선택)",
+  "onboarding.compareTitle": "둘 중 어느 결과가 더 마음에 드나요?",
+  "onboarding.reasonTitle": "왜 그렇게 생각하셨나요?",
   "error.fallback": "잠시 후 다시 시도해주세요."
 }

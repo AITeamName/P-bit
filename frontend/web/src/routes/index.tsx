@@ -1,10 +1,10 @@
 // 주소(URL)별 화면 표
 import { Navigate, Route, Routes } from 'react-router' // Navigate: 다른 주소로 보내기, Routes: 표 전체, Route: 표의 한 줄
 import ProtectedRoute from './ProtectedRoute.tsx' // 로그인해야 볼 수 있게 지키는 문지기
-import { Header } from '../components' // 화면 맨 위 머리말
 import AuthCallbackPage from '../pages/AuthCallbackPage.tsx'
 import LoginPage from '../pages/LoginPage.tsx'
 import NicknamePage from '../pages/NicknamePage.tsx'
+import OnboardingPage from '../pages/OnboardingPage.tsx'
 import SignupPage from '../pages/SignupPage.tsx'
 import TermsPage from '../pages/TermsPage.tsx'
 
@@ -25,8 +25,8 @@ export default function AppRoutes() {
       <Route path="/auth/callback" element={<AuthCallbackPage />} />
       {/* 주소 없는 Route: 안쪽 경로 전체를 문지기 부품으로 감쌈 (안쪽은 로그인해야 접근) */}
       <Route element={<ProtectedRoute />}>
-        {/* 온보딩 화면 (아직 없음, 로그아웃할 수 있게 머리말만 표시) */}
-        <Route path="/onboarding" element={<Header />} />
+        {/* 온보딩 화면 (단계는 화면 안에서 바뀌고 주소는 하나) */}
+        <Route path="/onboarding" element={<OnboardingPage />} />
       </Route>
     </Routes>
   )
