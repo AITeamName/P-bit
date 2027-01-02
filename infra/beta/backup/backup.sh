@@ -46,10 +46,11 @@ toc=$(pg pg_restore --list < "$dump")
 grep -q 'TABLE DATA .*flyway_schema_history' <<< "$toc" \
   || die "백업에 flyway_schema_history가 없습니다. 연결한 DB가 맞는지 확인해 주세요"
 
+# 같은 이름의 파일이 있으면 올리지 않는다. 서버 권한도 이 조건이 있는 업로드만 허용한다 (backup.tf)
 account=$(aws sts get-caller-identity --query Account --output text)
 key="$KIND/$(date -u +%Y-%m-%dT%H%M%SZ).dump"
 aws s3api put-object --bucket "pbit-beta-backup-$account" --key "$key" --body "$dump" \
-  --checksum-algorithm SHA256 --expected-bucket-owner "$account" > /dev/null \
+  --if-none-match '*' --checksum-algorithm SHA256 --expected-bucket-owner "$account" > /dev/null \
   || die "S3에 올리지 못했습니다"
 
 echo "백업 완료: $key ($(wc -c < "$dump" | tr -d ' ') bytes)"

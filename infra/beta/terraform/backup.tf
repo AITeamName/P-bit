@@ -76,12 +76,19 @@ resource "aws_s3_bucket_policy" "backup" {
   depends_on = [aws_s3_bucket_public_access_block.backup]
 }
 
-# 서버는 백업을 올리기만 한다. 읽기·삭제는 담당자 IAM 사용자로 한다
+# 서버는 새 백업을 올리기만 한다. 읽기·삭제는 담당자 IAM 사용자로 한다
 data "aws_iam_policy_document" "backup_upload" {
   statement {
     sid       = "PutBackups"
     actions   = ["s3:PutObject"]
     resources = [for p in ["daily", "pre-deploy"] : "${aws_s3_bucket.backup.arn}/${p}/*"]
+
+    # 같은 이름의 백업을 덮어쓰지 못하게, If-None-Match를 붙인 업로드만 허용한다
+    condition {
+      test     = "Null"
+      variable = "s3:if-none-match"
+      values   = ["false"]
+    }
   }
 }
 

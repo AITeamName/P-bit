@@ -6,7 +6,7 @@
 | --- | --- |
 | `backup.sh` | `pg_dump`로 백업하고, 파일을 확인한 뒤 S3에 올림 |
 | `pbit-backup.service` · `pbit-backup.timer` | 매일 04:00(한국 시간)에 `backup.sh daily` 실행 |
-| `../terraform/backup.tf` | 비공개 S3 버킷, 14일 뒤 자동 삭제, 서버의 업로드 권한 |
+| `../terraform/backup.tf` | 비공개 S3 버킷, 14일 뒤 자동 삭제, 서버의 업로드 권한(덮어쓰기 불가) |
 
 | S3 위치 | 내용 | 보관 |
 | --- | --- | --- |
@@ -59,6 +59,8 @@ docker rm -fv pbit-restore && rm -r "$DIR"
 ```
 
 실제 장애 때는 새 Neon 브랜치나 프로젝트에 같은 `pg_restore` 명령으로 복구한 뒤, `SPRING_DATASOURCE_*` 값을 바꾸고 다시 배포한다. 운영 중인 DB에 바로 덮어쓰지 않는다.
+
+마이그레이션 문제로 `pre-deploy/` 백업을 복구했다면, 그 배포 직전 커밋의 SHA로 배포한다. 최신 커밋을 배포하면 문제가 된 마이그레이션이 다시 실행된다.
 
 ## 4. 베타 종료 시점 백업 보관
 
