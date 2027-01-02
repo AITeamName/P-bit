@@ -6,6 +6,7 @@ import static org.hamcrest.Matchers.hasItem;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.BDDMockito.given;
 import static org.mockito.BDDMockito.willThrow;
+import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -152,6 +153,25 @@ class AuthSignupControllerTest {
 		signup(VALID_BODY.replace("\"MARKETING\"", "\"UNKNOWN\""))
 				.andExpect(status().isBadRequest())
 				.andExpect(jsonPath("$.error.code").value("VALIDATION_ERROR"));
+	}
+
+	@Test
+	void 닉네임_20자는_통과하고_21자는_400() throws Exception {
+		given(signupService.signup(any())).willReturn(new SignupResult(USER_ID, "access.jwt", 1800, false, "raw-refresh"));
+
+		for (String letter : new String[] {"가", "😀"}) {
+			signup(VALID_BODY.replace("도현", letter.repeat(20)))
+				.andExpect(status().isCreated());
+		}
+		clearInvocations(signupService);
+
+		for (String letter : new String[] {"가", "😀"}) {
+			signup(VALID_BODY.replace("도현", letter.repeat(21)))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.error.fieldErrors[0].field").value("nickname"))
+				.andExpect(jsonPath("$.error.fieldErrors[0].reason").value("2~20자로 입력해주세요"));
+		}
+		verify(signupService, never()).signup(any());
 	}
 
 	@Test

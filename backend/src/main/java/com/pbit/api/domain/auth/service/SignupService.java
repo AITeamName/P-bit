@@ -55,7 +55,7 @@ public class SignupService {
 
 	@Transactional(readOnly = true)
 	public boolean isNicknameAvailable(String nickname) {
-		return !userRepository.existsByNickname(nickname);
+		return !userRepository.existsByNickname(UserRules.normalizeNickname(nickname));
 	}
 
 	// 형식 검증(@Valid)은 컨트롤러에서 끝난 상태로 들어온다.
@@ -67,20 +67,22 @@ public class SignupService {
 		}
 
 		String email = UserRules.normalizeEmail(request.email());
-		return register(email, request.nickname(), request.agreements(),
-			now -> User.createLocal(email, passwordEncoder.encode(request.password()), request.nickname(), now));
+		String nickname = UserRules.normalizeNickname(request.nickname());
+		return register(email, nickname, request.agreements(),
+			now -> User.createLocal(email, passwordEncoder.encode(request.password()), nickname, now));
 	}
 
 	// Google 신규 가입. 이메일은 사용자 입력이 아니라 Google이 인증한 값이다.
 	// 검사 순서: 이미 가입한 Google 회원 → 필수 약관 → 이메일 중복 → 닉네임 중복
 	@Transactional
-	public SignupResult signupGoogle(GoogleProfile profile, String nickname, List<Agreement> agreements) {
+	public SignupResult signupGoogle(GoogleProfile profile, String rawNickname, List<Agreement> agreements) {
 		// 같은 토큰으로 두 번 가입하면 두 번째는 이미 쓴 토큰이다
 		if (userRepository.findByProviderAndProviderId(AuthProvider.GOOGLE, profile.providerId()).isPresent()) {
 			throw new BusinessException(ErrorCode.SIGNUP_TOKEN_INVALID);
 		}
 
 		String email = UserRules.normalizeEmail(profile.email());
+		String nickname = UserRules.normalizeNickname(rawNickname);
 		return register(email, nickname, agreements,
 			now -> User.createGoogle(email, profile.providerId(), nickname, now));
 	}

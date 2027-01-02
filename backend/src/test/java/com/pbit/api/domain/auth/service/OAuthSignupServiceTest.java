@@ -6,6 +6,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.BDDMockito.willReturn;
 
+import java.text.Normalizer;
 import java.time.Clock;
 import java.time.ZoneOffset;
 import java.util.List;
@@ -112,6 +113,17 @@ class OAuthSignupServiceTest {
 
 		assertError(token, "도현", true, ErrorCode.NICKNAME_DUPLICATED);
 		assertThat(signup(token, "도현2", true).userId()).isNotNull();
+	}
+
+	@Test
+	void 자모가_나뉜_닉네임은_합쳐서_저장하고_같은_닉네임이면_NICKNAME_DUPLICATED() {
+		String decomposed = Normalizer.normalize("도현", Normalizer.Form.NFD);
+		SignupResult result = signup(issueToken(PROFILE), decomposed, true);
+
+		assertThat(jdbcTemplate.queryForObject("SELECT nickname FROM users WHERE id = ?", String.class, result.userId()))
+			.isEqualTo("도현");
+		assertError(issueToken(new GoogleProfile("google-sub-2", "other@example.com", true)), decomposed, true,
+			ErrorCode.NICKNAME_DUPLICATED);
 	}
 
 	@Test
