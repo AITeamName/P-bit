@@ -13,7 +13,7 @@ const NICKNAME_PATTERN = /^\S(.*\S)?$/
 const NICKNAME_MIN = 2
 const NICKNAME_MAX = 20
 
-// 약관 화면이 넘긴 값인지 확인 (주소 직접 입력·새로고침이면 없음)
+// 약관 화면이 넘긴 값인지 확인 (주소를 직접 입력하면 없음, 새로고침하면 브라우저 방문 기록에 남아 있어 그대로 있음)
 export function readAgreedState(state: unknown): TermsAgreedState | null {
   if (typeof state !== 'object' || state === null) return null
   const agreements = (state as { agreements?: unknown }).agreements
