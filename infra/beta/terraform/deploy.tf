@@ -49,6 +49,11 @@ resource "aws_ssm_document" "deploy" {
         description    = "Full commit SHA"
         allowedPattern = "^[0-9a-f]{40}$"
       }
+      RubricVersion = {
+        type           = "String"
+        description    = "Rubric version to deploy, such as v1.0"
+        allowedPattern = "^v[0-9]+[.][0-9]+$"
+      }
     }
     mainSteps = [{
       action = "aws:runShellScript"
