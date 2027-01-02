@@ -52,7 +52,8 @@ case "$1" in
     key="${2:-}"
     contains "$GENERATED" "$key" || die "임의 값을 만들 수 있는 키: $GENERATED"
     # 이미 있으면 실패한다. 실수로 바꾸면 로그인이 풀리거나 두 서버의 토큰이 어긋난다
-    version=$(openssl rand -hex 32 | tr -d '\n' | put "$key")
+    # Windows Git Bash의 openssl은 줄 끝에 \r도 붙인다
+    version=$(openssl rand -hex 32 | tr -d '\r\n' | put "$key")
     echo "$key 등록 (버전 $version)"
     ;;
   *)

@@ -28,6 +28,9 @@ services:
       - "443:443" # 인증서를 넣기 전까지는 받는 설정이 없어 접속되지 않는다 (도메인 결정 후 추가)
     volumes:
       - ./nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+    labels:
+      # 설정 파일의 해시. 내용이 바뀐 배포에서만 Nginx를 다시 만든다 (scripts/deploy.sh가 넣는다)
+      pbit.nginx-conf-sha256: ${NGINX_CONF_SHA256:-}
 
   backend:
     <<: *common
