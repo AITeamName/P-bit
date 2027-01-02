@@ -50,6 +50,29 @@ class UserRulesTest {
 		assertThat(UserRules.isValidNickname(nickname)).isFalse();
 	}
 
+	// 한글 채움 문자, 점자 빈칸, 결합 문자 연결자, 이체자 선택 문자 등. 한 글자씩 "도현" 사이에 넣는다
+	@ParameterizedTest
+	@ValueSource(strings = {"\u034F", "\u115F", "\u1160", "\u17B4", "\u17B5", "\u180B", "\u180F", "\u2800", "\u3164",
+		"\uFE00", "\uFE0E", "\uFE0F", "\uFFA0", "\uDB40\uDD00", "\uDB40\uDDEF"})
+	void 서식_제어_문자가_아니어도_보이지_않는_문자가_있으면_거부한다(String invisible) {
+		assertThat(UserRules.isValidNickname("도" + invisible + "현")).isFalse();
+		assertThat(UserRules.isValidNickname(invisible + "도현")).isFalse();
+		assertThat(UserRules.isValidNickname("도현" + invisible)).isFalse();
+		assertThat(UserRules.isValidNickname(invisible.repeat(2))).isFalse();
+	}
+
+	// U+2764 U+FE0F: 휴대폰에서 입력한 빨간 하트
+	@ParameterizedTest
+	@ValueSource(strings = {"도현\u2764\uFE0F", "\u2764\uFE0F도현", "\u2764\uFE0F\u2764\uFE0F", "👍🏻👍🏻", "🇰🇷🇰🇷", "ㅎㅎ"})
+	void 이모지와_자모_닉네임은_허용한다(String nickname) {
+		assertThat(UserRules.isValidNickname(nickname)).isTrue();
+	}
+
+	@Test
+	void 이모지_선택_문자는_이모지_뒤에_한_번만_허용한다() {
+		assertThat(UserRules.isValidNickname("도현\u2764\uFE0F\uFE0F")).isFalse();
+	}
+
 	@Test
 	void 이모지_하나는_1자로_센다() {
 		assertThat(UserRules.isValidNickname("😀")).isFalse();
