@@ -45,8 +45,11 @@ Session Manager로 접속해 실행한다. `<SHA>`는 2번에서 올린 커밋�
 sudo mkdir -p /opt/pbit
 curl -fsSL https://github.com/AITeamName/P-bit/archive/<SHA>.tar.gz \
   | sudo tar -xz -C /opt/pbit --strip-components=1 --wildcards '*/infra/beta'
-sudo /opt/pbit/infra/beta/scripts/deploy.sh <SHA>
+sudo /opt/pbit/infra/beta/scripts/deploy.sh <SHA> <루브릭 버전>   # 예: v1.0
 ```
+
+- 루브릭 버전이 Parameter Store의 `RUBRIC_VERSION`과 다르면 컨테이너를 바꾸기 전에 멈춘다. 생략하면 비교하지 않고, 적용된 버전만 마지막 줄에 보여 준다.
+- AI 서버가 루브릭을 읽지 못하면 오류로 끝난다. 이때 컨테이너는 이미 바뀐 상태이므로 값을 고쳐 다시 배포하거나 롤백한다.
 
 - 롤백은 직전 정상 커밋의 SHA로 같은 명령을 실행한다. DB 마이그레이션은 되돌아가지 않는다.
 - `docker inspect`와 `docker compose config`는 비밀값을 화면에 보여 준다. 결과를 공유하지 않는다.
