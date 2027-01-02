@@ -1,5 +1,5 @@
 terraform {
-  required_version = ">= 1.9"
+  required_version = ">= 1.11" # S3 상태 파일 잠금(use_lockfile)에 필요
 
   required_providers {
     aws = {

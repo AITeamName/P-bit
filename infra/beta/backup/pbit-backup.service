@@ -1,0 +1,10 @@
+[Unit]
+Description=P-bit beta DB backup to S3
+Wants=network-online.target
+After=network-online.target docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/opt/pbit/infra/beta/backup/backup.sh daily
+TimeoutStartSec=15min
