@@ -1,6 +1,7 @@
 // 서버 통신 공통 도구 (모든 화면이 이 도구로 서버에 요청)
 // 공통 헤더, 로그인 토큰, 오류 변환, 토큰 만료 시 재발급 후 재시도, 쓸 수 없는 토큰이면 로그인 해제
 import { ApiError, NETWORK_ERROR, toApiError } from './errors.ts'
+import { clearLogoutPending, isLogoutPending, markLogoutPending } from './logoutPending.ts'
 
 // 도구 생성 설정
 export type ClientOptions = {
@@ -102,9 +103,11 @@ export function createApiClient(options: ClientOptions) {
   // 로그아웃: 토큰을 지우고 서버에 refresh 쿠키 폐기 요청 (액세스 토큰 없이 호출, 서버는 항상 204)
   // 재발급을 기다리는 시간까지 합쳐 LOGOUT_TIMEOUT_MS 안에 끝남
   // 서버에 닿지 못하거나 시간이 지나도 오류를 던지지 않음 (화면은 결과와 상관없이 로그아웃 상태가 됨, 원인은 콘솔에 남김)
+  // 실패하면 표시가 남아, 앱을 다시 열 때 로그인 복구 대신 로그아웃을 다시 요청 (stores/auth.tsx)
   function logout(): Promise<void> {
     if (!loggingOut) {
       const timeout = AbortSignal.timeout(LOGOUT_TIMEOUT_MS)
+      markLogoutPending() // 응답을 기다리는 동안 새로고침해도 로그아웃이 유지되게 요청 전에 표시
       loggingOut = (async () => {
         // 재발급이 진행 중이면 끝난 뒤 로그아웃 (늦게 온 재발급 응답이 쿠키와 토큰을 되살리는 문제 방지)
         // 재발급 실패는 재발급을 요청한 쪽이 처리하므로 여기서는 무시
@@ -118,6 +121,7 @@ export function createApiClient(options: ClientOptions) {
         const res = await send('/auth/logout', { method: 'POST', auth: false }, undefined, timeout)
         // 204만 성공 (테스트 서버가 깨어나는 동안에는 API 응답 대신 안내 화면이 올 수 있음)
         if (res.status !== 204) throw await toApiError(res)
+        clearLogoutPending() // 서버가 쿠키를 지웠으므로 다시 요청할 필요 없음
       })()
         .catch((error: unknown) => {
           console.error('서버 로그아웃에 실패해 refresh 쿠키가 남아 있을 수 있습니다', error)
@@ -187,8 +191,11 @@ export function createApiClient(options: ClientOptions) {
     post: <T>(path: string, body?: unknown, opts: Omit<RequestOptions, 'method' | 'body'> = {}) =>
       request<T>(path, { ...opts, method: 'POST', body }),
     refreshSession, // 앱 시작 때 로그인 상태 복구용
-    logout, // 사용자가 로그아웃할 때
+    logout, // 사용자가 로그아웃할 때, 앱 시작 때 끝나지 않은 로그아웃을 다시 요청할 때
+    isLogoutPending, // 지난 서버 로그아웃이 끝나지 않았는지
+    // 새로 로그인했을 때 (refresh 쿠키도 새것으로 바뀌었으므로 지난 로그아웃 표시를 지움)
     setAccessToken: (token: string) => {
+      clearLogoutPending()
       accessToken = token
     },
     clearAccessToken: () => {
