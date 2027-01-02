@@ -1,6 +1,6 @@
 // 로그인 화면 (WEB-AUTH-01, Google 로그인 오류 WEB-AUTH-01-E1·E2)
 // 이메일/비밀번호 로그인, Google로 계속, 회원가입 이동
-import { useState } from 'react' // 화면에서 바뀌는 값(입력 글자 등)을 저장하는 React 도구
+import { useEffect, useState } from 'react' // 화면이 그려진 뒤 할 일 실행, 화면에서 바뀌는 값(입력 글자 등) 저장
 import type { SubmitEvent } from 'react' // 폼 제출 이벤트 타입
 import { Link as RouterLink, useLocation, useNavigate, useSearchParams } from 'react-router' // 화면 이동용 링크와 이동 함수, 이동할 때 넘어온 값과 주소 뒤 ?값 읽기
 import { api, ApiError, getUserMessage, GOOGLE_LOGIN_URL } from '../api' // 서버 통신 도구, 오류 종류와 문구 도구, Google 로그인 주소
@@ -37,9 +37,11 @@ export default function LoginPage() {
   const navigate = useNavigate() // 코드에서 다른 화면으로 이동하는 함수
   const [searchParams] = useSearchParams()
   const location = useLocation()
-  // Google 로그인 오류 문구: 서버가 주소에 붙인 error 값 또는 다른 화면이 넘긴 문구 (없으면 null)
+  // 넘어온 Google 로그인 오류 문구: 서버가 주소에 붙인 error 값 또는 다른 화면이 넘긴 문구 (없으면 null)
   const errorKey = oauthErrorKey(searchParams.get('error'))
-  const oauthError = errorKey ? t(errorKey) : readLoginError(location.state)
+  const passedError = errorKey ? t(errorKey) : readLoginError(location.state)
+  // 화면이 처음 열릴 때 문구를 옮겨 둠 (아래에서 주소와 넘어온 값을 지워도 배너는 유지)
+  const [oauthError, setOauthError] = useState(passedError)
   // 입력값과 화면 상태 (바뀌면 화면이 다시 그려짐)
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -51,6 +53,12 @@ export default function LoginPage() {
   const [formError, setFormError] = useState<string | null>(null)
   const bannerMessage = formError ?? oauthError // 제목 아래 배너 문구 (없으면 null)
 
+  // 주소의 error와 넘어온 문구는 한 번 읽고 지움 (남겨 두면 새로고침할 때마다 지난 오류 배너가 다시 보임)
+  const hasPassedError = passedError !== null
+  useEffect(() => {
+    if (hasPassedError) navigate('/login', { replace: true })
+  }, [hasPassedError, navigate])
+
   // 로그인 버튼 클릭, 입력창에서 Enter 시 실행
   async function handleSubmit(e: SubmitEvent<HTMLFormElement>) {
     e.preventDefault() // 폼 제출로 화면이 새로고침되는 브라우저 기본 동작 방지
@@ -58,9 +66,8 @@ export default function LoginPage() {
     // (확인 결과가 늦게 도착해 방금 로그인한 계정의 토큰과 쿠키를 덮어쓰는 문제 방지)
     if (status === 'loading') return
     setSubmitting(true)
-    // 이메일로 다시 시도하면 지난 Google 로그인 오류 배너 제거 (주소의 error와 넘어온 문구를 지움)
-    if (oauthError) navigate('/login', { replace: true })
-    // 이전 오류 문구 삭제
+    // 이전 오류 문구 삭제 (지난 Google 로그인 오류 배너 포함)
+    setOauthError(null)
     setEmailError(undefined)
     setPasswordError(undefined)
     setFormError(null)
