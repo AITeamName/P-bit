@@ -12,3 +12,8 @@ output "ecr_repository_urls" {
   description = "이미지를 올릴 ECR 주소"
   value       = { for k, r in aws_ecr_repository.app : k => r.repository_url }
 }
+
+output "deploy_role_arn" {
+  description = "GitHub Actions 배포 역할. 저장소 시크릿 AWS_DEPLOY_ROLE_ARN에 넣는다"
+  value       = aws_iam_role.deploy.arn
+}

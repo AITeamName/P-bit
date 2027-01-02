@@ -8,6 +8,7 @@
 | `main.tf` | 보안 그룹(80 · 443), EC2(t3.small · 20GB 암호화), 고정 IP |
 | `iam.tf` | 서버용 IAM 역할 |
 | `ecr.tf` | 이미지 저장소 `pbit-backend` · `pbit-ai` (최근 10개만 보관) |
+| `deploy.tf` · `deploy-command.sh` | GitHub Actions 배포 권한(OIDC 역할)과 서버에서 실행할 배포 명령 (KAN-138) |
 | `user-data.sh` | 첫 부팅 때 Docker · Compose · AWS CLI 설치 |
 
 ## 실행
@@ -26,6 +27,15 @@ SSH는 열지 않는다. AWS 콘솔의 Session Manager나 아래 명령을 쓴�
 
 ```bash
 aws ssm start-session --profile pbit --region ap-northeast-2 --target "$(terraform output -raw instance_id)"
+```
+
+## GitHub Actions 배포 연결
+
+`deploy.tf`를 적용한 뒤 한 번만 한다. 저장소가 Public이라 계정 번호와 서버 ID는 시크릿에 넣는다.
+
+```bash
+terraform output -raw deploy_role_arn | gh secret set AWS_DEPLOY_ROLE_ARN -R AITeamName/P-bit
+terraform output -raw instance_id | gh secret set BETA_INSTANCE_ID -R AITeamName/P-bit
 ```
 
 ## 주의

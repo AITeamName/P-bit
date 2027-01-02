@@ -21,3 +21,11 @@ variable "instance_type" {
   type        = string
   default     = "t3.small"
 }
+
+# 이 저장소의 토큰에는 이름 뒤에 숫자 ID가 붙는다. 이름만 쓰면 AWS 로그인이 거절된다
+# 확인: gh api repos/AITeamName/P-bit/actions/oidc/customization/sub --jq .sub_claim_prefix
+variable "github_oidc_subject" {
+  description = "GitHub OIDC 토큰의 sub 앞부분 (조직과 저장소)"
+  type        = string
+  default     = "repo:AITeamName@298925192/P-bit@1431994607"
+}
