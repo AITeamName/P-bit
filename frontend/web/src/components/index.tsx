@@ -1,4 +1,4 @@
-// 여러 화면이 함께 쓰는 공통 부품 (버튼, 링크, 입력창, 체크박스, 머리말)
+// 여러 화면이 함께 쓰는 공통 부품 (버튼, 링크, 입력창, 오류 배너, 체크박스, 머리말)
 // 모양은 components.css, 이 파일은 받은 값에 따라 붙일 CSS 이름만 결정
 import { useId, useState } from 'react' // useId: 겹치지 않는 고유 id를 만드는 React 도구
 import type { AnchorHTMLAttributes, ButtonHTMLAttributes, InputHTMLAttributes } from 'react'
@@ -106,6 +106,17 @@ export function TextField({ label, message, status, loading, readOnly, id, class
           {message}
         </p>
       )}
+    </div>
+  )
+}
+
+// 오류 배너 (특정 입력창이 아닌 요청 실패를 제목과 폼 사이에 표시)
+export function Banner({ message }: { message: string }) {
+  return (
+    // role="alert": 나타나면 스크린 리더가 바로 읽음
+    <div className="banner" role="alert">
+      <img className="banner-icon" src="/icons/error.svg" alt="" />
+      <p className="banner-message">{message}</p>
     </div>
   )
 }

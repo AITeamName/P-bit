@@ -1,25 +1,45 @@
-// 로그인 화면 (이메일/비밀번호 로그인, Google로 계속, 회원가입 이동)
+// 로그인 화면 (WEB-AUTH-01, Google 로그인 오류 WEB-AUTH-01-E1·E2)
+// 이메일/비밀번호 로그인, Google로 계속, 회원가입 이동
 import { useState } from 'react' // 화면에서 바뀌는 값(입력 글자 등)을 저장하는 React 도구
 import type { SubmitEvent } from 'react' // 폼 제출 이벤트 타입
-import { Link as RouterLink, useNavigate } from 'react-router' // 화면 이동용 링크와 이동 함수
+import { Link as RouterLink, useLocation, useNavigate, useSearchParams } from 'react-router' // 화면 이동용 링크와 이동 함수, 이동할 때 넘어온 값과 주소 뒤 ?값 읽기
 import { api, ApiError, getUserMessage, GOOGLE_LOGIN_URL } from '../api' // 서버 통신 도구, 오류 종류와 문구 도구, Google 로그인 주소
-import { Button, Header, TextField } from '../components' // 공통 화면 부품
+import type { LoginResponse } from '../api/auth.ts'
+import { Banner, Button, Header, TextField } from '../components' // 공통 화면 부품
 import Text from '../i18n/Text.tsx' // 화면 문구 표시 ({br} 줄바꿈 적용)
 import { t } from '../i18n/messages.ts' // 글자만 필요한 곳(placeholder 등)의 문구
+import type { MessageKey } from '../i18n/messages.ts'
 import { useAuth } from '../stores/authContext.ts' // 로그인 상태
 import './LoginPage.css'
 
-// 로그인 성공 시 서버가 돌려주는 값의 모양
-type LoginResponse = {
-  userId: string
-  accessToken: string
-  expiresIn: number
-  onboardingCompleted: boolean
+// 다른 화면이 로그인 화면으로 보내면서 넘기는 오류 문구 (Google 로그인 처리 중 실패)
+export type LoginErrorState = {
+  loginError: string
+}
+
+// 이동할 때 넘어온 값에서 오류 문구 읽기 (없으면 null)
+function readLoginError(state: unknown): string | null {
+  if (typeof state !== 'object' || state === null) return null
+  const { loginError } = state as { loginError?: unknown }
+  return typeof loginError === 'string' ? loginError : null
+}
+
+// Google 로그인에 실패하면 서버가 /login?error=값 으로 보냄 (api.md 2.5), 값별 배너 문구
+// 약속하지 않은 값이면 배너를 보여 주지 않음
+function oauthErrorKey(error: string | null): MessageKey | null {
+  if (error === 'email_exists') return 'login.emailExists'
+  if (error === 'oauth_failed') return 'login.oauthFailed'
+  return null
 }
 
 export default function LoginPage() {
   const { status, signIn } = useAuth() // status: 시작 로그인 확인 상태, signIn: 로그인 성공 시 상태에 저장하는 함수
   const navigate = useNavigate() // 코드에서 다른 화면으로 이동하는 함수
+  const [searchParams] = useSearchParams()
+  const location = useLocation()
+  // Google 로그인 오류 문구: 서버가 주소에 붙인 error 값 또는 다른 화면이 넘긴 문구 (없으면 null)
+  const errorKey = oauthErrorKey(searchParams.get('error'))
+  const oauthError = errorKey ? t(errorKey) : readLoginError(location.state)
   // 입력값과 화면 상태 (바뀌면 화면이 다시 그려짐)
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -27,6 +47,9 @@ export default function LoginPage() {
   // 서버가 알려 준 입력칸별 오류 문구 (없으면 undefined)
   const [emailError, setEmailError] = useState<string | undefined>(undefined)
   const [passwordError, setPasswordError] = useState<string | undefined>(undefined)
+  // 입력칸에 해당하지 않는 이메일 로그인 오류 (계정 확인 실패, 서버 장애, 네트워크 끊김)
+  const [formError, setFormError] = useState<string | null>(null)
+  const bannerMessage = formError ?? oauthError // 제목 아래 배너 문구 (없으면 null)
 
   // 로그인 버튼 클릭, 입력창에서 Enter 시 실행
   async function handleSubmit(e: SubmitEvent<HTMLFormElement>) {
@@ -35,9 +58,12 @@ export default function LoginPage() {
     // (확인 결과가 늦게 도착해 방금 로그인한 계정의 토큰과 쿠키를 덮어쓰는 문제 방지)
     if (status === 'loading') return
     setSubmitting(true)
+    // 이메일로 다시 시도하면 지난 Google 로그인 오류 배너 제거 (주소의 error와 넘어온 문구를 지움)
+    if (oauthError) navigate('/login', { replace: true })
     // 이전 오류 문구 삭제
     setEmailError(undefined)
     setPasswordError(undefined)
+    setFormError(null)
     try {
       // 서버에 로그인 요청 (아직 통행증이 없어서 auth: false로 토큰을 붙이지 않음)
       const res = await api.post<LoginResponse>('/auth/login', { email, password }, { auth: false })
@@ -55,8 +81,8 @@ export default function LoginPage() {
         setEmailError(emailReason)
         setPasswordError(passwordReason)
       } else {
-        // 입력칸에 해당하지 않는 오류는 비밀번호 칸 아래에 표시 (서버 문구가 없으면 기본 문구)
-        setPasswordError(getUserMessage(error, t('error.fallback')))
+        // 입력칸에 해당하지 않는 오류는 제목 아래 배너로 표시 (서버 문구가 없으면 기본 문구)
+        setFormError(getUserMessage(error, t('error.fallback')))
       }
     } finally {
       // 성공이든 실패든 요청이 끝나면 버튼을 다시 누를 수 있게 복구
@@ -74,6 +100,7 @@ export default function LoginPage() {
             <h1 className="auth-title">
               <Text id="login.title" />
             </h1>
+            {bannerMessage && <Banner message={bannerMessage} />}
             <div className="auth-fields">
               <TextField
                 id="email"
