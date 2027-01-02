@@ -1,6 +1,6 @@
 # 인터페이스 계약 — Spring Boot ↔ FastAPI
 
-> 담당: 백엔드 · LLM 파트 공동 — 양쪽 승인 후 확정 · 상태: 초안 · 작성일: 2026-11-14 · 최종 수정: 2026-12-27
+> 담당: 백엔드 · LLM 파트 공동 — 양쪽 승인 후 확정 · 상태: 초안 · 작성일: 2026-11-14 · 최종 수정: 2027-01-02
 > 관련 이슈: KAN-66 · KAN-43 · KAN-85 · KAN-86
 > 기준 문서: LLM 파트 기술 명세서 v1.0 · 백엔드 기술 기획서 v1.0
 
@@ -644,6 +644,7 @@ FastAPI는 LLM 호출을 내부에서 이미 재시도한다 (최대 2회, 0.5s 
 | 503 (`RUBRIC_NOT_LOADED`, 부팅 중) | 1회 | 잠깐이면 풀린다 |
 | 응답 타임아웃 (35s) | 안 함 | 이미 처리 중이고, 다시 보내도 느리다. AI 서버 부하만 늘어난다 |
 | 502 (`JUDGE_INVALID_JSON`) | 안 함 | FastAPI가 이미 복구를 시도했다. `fallback`을 그대로 전달한다 |
+| AI 앞 Nginx의 502·504 (`error` 봉투 없음) | 안 함 | 베타처럼 AI 서버 앞에 Nginx가 있으면 AI 서버가 꺼져 있어도 연결 실패가 아니라 502·504로 온다. 처리 중에 끊겨도 502가 오므로 요청이 도착했는지 구분할 수 없고, 다시 보내면 LLM 비용이 두 번 들 수 있다 |
 | 200 + `degraded: true` | 안 함 | 에러가 아니라 축소 결과다 |
 | 429 (`UPSTREAM_RATE_LIMIT`) | 안 함 | 4.3 참고 |
 | 그 외 4xx | 안 함 | 다시 보내도 같은 결과다 |
@@ -713,7 +714,7 @@ FastAPI ── 60초 안에 같은 키면 같은 응답 반환 (3.11)
 | `UNAUTHORIZED` 401 (내부 토큰 불일치) | `AI_UNAVAILABLE` 503 | 서버 설정 문제다. 사용자에게 401을 보내면 로그인 문제로 오해한다. 로그는 ERROR로 남긴다 |
 | `VALIDATION_ERROR` 400 | `INTERNAL_ERROR` 500 | Spring이 요청을 잘못 만든 것이다. 사용자 잘못이 아니다 |
 | `UNSUPPORTED_DOMAIN` 400 | 미정 | `domain=etc` 처리가 팀 미결정 (10장) |
-| `error` 봉투 없는 응답 — 404·405, 처리 안 된 예외 500, Nginx 504·413 | 5xx → `AI_UNAVAILABLE` 503 / 4xx → `INTERNAL_ERROR` 500 | FastAPI 기본 응답과 Nginx가 직접 내는 응답이라 `code`가 없다. HTTP 상태로 고른다. 처리 안 된 예외 500은 JSON이 아니라 `text/plain` 본문이다 (9장 #10) |
+| `error` 봉투 없는 응답 — 404·405, 처리 안 된 예외 500, Nginx 502·504·413 | 5xx → `AI_UNAVAILABLE` 503 / 4xx → `INTERNAL_ERROR` 500 | FastAPI 기본 응답과 Nginx가 직접 내는 응답이라 `code`가 없다. HTTP 상태로 고른다. 처리 안 된 예외 500은 JSON이 아니라 `text/plain` 본문이다 (9장 #10) |
 
 200으로 오는 `degraded`, `JUDGE_TIMEOUT`, `SPAN_MISMATCH`, `ASSEMBLY_CONSTRAINT_VIOLATION`, `ANSWER_GENERATION_FAILED`는 에러가 아니라 응답 안의 표시다. Spring은 저장·전달만 하고 에러로 바꾸지 않는다.
 
@@ -813,3 +814,4 @@ FastAPI ── 60초 안에 같은 키면 같은 응답 반환 (3.11)
 | 2026-12-26 | 2.1 점검 Before/After 기록의 판정 결과는 이벤트 참조임을 명시 (KAN-119 리뷰) | 백엔드 |
 | 2026-12-26 | LLM 확정 반영: 1.4 요청 전체 시간 예산 27s·모델 표시 삭제, 3.4 `answers` 재생성 경로, 3.11 알림 기준, 4.1 사용자 쪽·AI 서버 요청 전체 타임아웃과 끊기는 순서, 9장 7번·9번 확정 (KAN-120) | 백엔드 |
 | 2026-12-27 | 리뷰 반영: 3.11 판정 실패 기준 정의·`JUDGE_INVALID_JSON` 연속 10건 조건 삭제·로그에 `error_code` 추가, 4.1 사용자 쪽을 베타(Nginx)와 실서비스(ALB)로 구분 (KAN-120) | 백엔드 |
+| 2027-01-02 | 4.2에 AI 앞 Nginx의 502·504는 재시도하지 않는다는 기준 추가, 6.2 `error` 봉투 없는 응답에 Nginx 502 추가 (KAN-140) | 백엔드 |
