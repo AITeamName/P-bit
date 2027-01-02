@@ -7,8 +7,11 @@ const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const EMAIL_MAX = 255
 // 8~20자, 영문·숫자·특수문자 각 1개 이상, 공백 불가
 const PASSWORD_PATTERN = /^(?=.*[A-Za-z])(?=.*[0-9])(?=.*[^A-Za-z0-9\s])\S{8,20}$/
-// 앞뒤 공백 불가, 보이지 않는 서식 문자(Cf)·제어 문자(Cc) 불가
-const NICKNAME_PATTERN = /^(?!.*[\p{Cf}\p{Cc}])\S(.*\S)?$/u
+// 앞뒤 공백 불가, 보이지 않는 문자 불가 (허용하면 겉모습이 같은 닉네임을 여러 개 만들 수 있음)
+// 첫 번째 (?!): 서식 문자(Cf)·제어 문자(Cc)와 그 밖의 안 보이는 문자 (한글 채움 문자, 점자 빈칸 등)
+// 뒤의 (?!) 두 개: U+FE0F는 하트 같은 이모지에 붙어 오므로 기호(So) 바로 뒤에서만 허용
+const NICKNAME_PATTERN =
+  /^(?!.*[\p{Cf}\p{Cc}\u034F\u115F\u1160\u17B4\u17B5\u180B-\u180F\u2800\u3164\uFE00-\uFE0E\uFFA0\u{E0100}-\u{E01EF}])(?!\uFE0F)(?!.*[^\p{So}]\uFE0F)\S(.*\S)?$/u
 const NICKNAME_MIN = 2
 const NICKNAME_MAX = 20
 
