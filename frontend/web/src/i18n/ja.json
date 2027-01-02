@@ -41,5 +41,16 @@
   "signup.nicknameDuplicated": "",
   "signup.passwordInvalid": "",
   "signup.passwordMismatch": "",
+  "common.loading": "",
+  "onboarding.progressLabel": "",
+  "onboarding.progressValue": "",
+  "onboarding.prev": "",
+  "onboarding.next": "",
+  "onboarding.purposeTitle": "",
+  "onboarding.levelTitle": "",
+  "onboarding.promptTitle": "",
+  "onboarding.elementsTitle": "",
+  "onboarding.compareTitle": "",
+  "onboarding.reasonTitle": "",
   "error.fallback": ""
 }

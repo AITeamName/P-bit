@@ -1,0 +1,57 @@
+/* 온보딩 화면 공통 틀 (버튼·머리말 모양은 components.css) */
+
+/* 화면 전체: 위에 머리말, 아래 남은 공간에 온보딩 내용 */
+.onboarding-page {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  background: var(--gray-100);
+}
+/* 머리말 아래 남은 공간, 내용을 가운데 배치 (시안: 아래 여백 96px만큼 위로 올라간 위치) */
+.onboarding-main {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding-bottom: 96px;
+}
+/* 단계 막대, 내용, 버튼 사이 48px */
+.onboarding-form {
+  display: flex;
+  flex-direction: column;
+  gap: 48px;
+  width: 960px;
+  max-width: 100%;
+}
+/* 단계 막대: 같은 폭의 칸을 8px 간격으로 나열 */
+.onboarding-progress {
+  display: flex;
+  gap: 8px;
+}
+.onboarding-progress-bar {
+  flex: 1;
+  height: 9px;
+  border-radius: 99px;
+  background: var(--gray-200);
+}
+.onboarding-progress-done { background: var(--purple-500); } /* 현재 단계까지 */
+/* 제목 + 단계별 내용: 내용이 짧아도 버튼 위치가 같도록 최소 높이 고정, 길면 아래로 늘어남 */
+.onboarding-content {
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
+  min-height: 480px;
+}
+.onboarding-title {
+  margin: 0;
+  font: 700 32px/44px var(--font-sans);
+  color: var(--gray-900);
+}
+/* [이전]·[다음]: 같은 폭으로 나눔, 하나만 있으면 전체 폭 */
+.onboarding-actions {
+  display: flex;
+  gap: 12px;
+}
+.onboarding-actions .btn {
+  flex: 1;
+}

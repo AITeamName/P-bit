@@ -92,6 +92,23 @@
   to { transform: rotate(360deg); }
 }
 
+/* 화면 전체 로딩: 가운데에 스피너, 0.3초 안에 끝나면 보이지 않음 */
+.page-loading {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 100vh;
+  background: var(--gray-100);
+}
+.page-loading .spinner {
+  /* 회전에 더해, 0.3초 동안 투명하게 두었다가 표시 */
+  animation: spinner-rotate 0.8s linear infinite, page-loading-show 0s 0.3s both;
+}
+@keyframes page-loading-show {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
 /* ===== 링크(글자 링크) ===== */
 .link {
   background: none;
