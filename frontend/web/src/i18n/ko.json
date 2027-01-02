@@ -10,6 +10,8 @@
   "login.google": "Google로 계속",
   "login.noAccount": "계정이 없으신가요?",
   "login.signup": "회원가입",
+  "login.emailExists": "이미 이메일로 가입된 계정이에요. 이메일로 로그인해 주세요.",
+  "login.oauthFailed": "Google 로그인에 실패했어요. 잠시 후 다시 시도해 주세요.",
   "terms.title": "P-bit 이용약관 동의",
   "terms.subtitle": "P-bit 서비스 이용을 위해 정보 제공에 동의해주세요.",
   "terms.agreeAll": "전체 약관 동의",

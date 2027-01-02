@@ -163,6 +163,30 @@
   margin-top: -8px; /* 스피너 높이의 절반만큼 올려 세로 가운데 */
 }
 
+/* ===== 오류 배너 (폼 전체에 해당하는 오류) ===== */
+.banner {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px; /* 문구가 두 줄이 되면 늘어남 */
+  padding: 11px 16px;
+  border-radius: 8px;
+  background: var(--red-100);
+}
+.banner-icon {
+  flex-shrink: 0; /* 문구가 길어도 아이콘 크기 유지 */
+  width: 16px;
+  height: 16px;
+}
+.banner-message {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font: 500 14px/22px var(--font-sans);
+  color: var(--red-500);
+}
+
 /* ===== 체크박스 ===== */
 .checkbox {
   position: relative; /* 체크 표시(::after)를 상자 안에 겹치기 위한 기준 */
