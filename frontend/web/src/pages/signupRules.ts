@@ -1,5 +1,4 @@
-// 회원가입 입력 규칙 (서버 UserRules와 같은 규칙, 닉네임 길이는 시안 기준 2~20자)
-// 서버 닉네임 길이는 KAN-111에서 2~20자로 바뀜. 그전까지 11~20자는 서버가 거절하고, 그 문구를 화면에 그대로 보여 줌
+// 회원가입 입력 규칙 (서버 UserRules와 같은 규칙. 한쪽을 바꾸면 다른 쪽도 함께 바꿀 것)
 import type { MessageKey } from '../i18n/messages.ts'
 import type { TermsAgreedState } from './TermsPage.tsx'
 
@@ -8,8 +7,8 @@ const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const EMAIL_MAX = 255
 // 8~20자, 영문·숫자·특수문자 각 1개 이상, 공백 불가
 const PASSWORD_PATTERN = /^(?=.*[A-Za-z])(?=.*[0-9])(?=.*[^A-Za-z0-9\s])\S{8,20}$/
-// 앞뒤 공백 불가
-const NICKNAME_PATTERN = /^\S(.*\S)?$/
+// 앞뒤 공백 불가, 보이지 않는 서식 문자(Cf)·제어 문자(Cc) 불가
+const NICKNAME_PATTERN = /^(?!.*[\p{Cf}\p{Cc}])\S(.*\S)?$/u
 const NICKNAME_MIN = 2
 const NICKNAME_MAX = 20
 
@@ -27,8 +26,11 @@ export function checkEmailFormat(email: string): MessageKey | null {
 }
 
 export function checkNicknameFormat(nickname: string): MessageKey | null {
-  const lengthOk = nickname.length >= NICKNAME_MIN && nickname.length <= NICKNAME_MAX
-  return lengthOk && NICKNAME_PATTERN.test(nickname) ? null : 'signup.nicknameInvalid'
+  // 서버처럼 NFC로 합친 뒤 코드 포인트로 셈 (자모가 나뉜 한글도 한 글자, 이모지 하나도 1자)
+  const normalized = nickname.normalize('NFC')
+  const length = [...normalized].length
+  const lengthOk = length >= NICKNAME_MIN && length <= NICKNAME_MAX
+  return lengthOk && NICKNAME_PATTERN.test(normalized) ? null : 'signup.nicknameInvalid'
 }
 
 export function checkPasswordFormat(password: string): MessageKey | null {
