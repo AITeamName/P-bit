@@ -58,6 +58,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // 없으면 "(" 로 시작하는 이 줄이 위 줄(const check = …)과 한 문장으로 이어져 오류
     // 그래서 "(" 로 시작하는 줄은 맨 앞에 ;를 붙여 위 줄과 분리
     ;(async () => {
+      // 지난 서버 로그아웃이 끝나지 않았으면 남은 쿠키로 로그인을 복구하지 않고 로그아웃을 다시 요청
+      // 끝날 때까지 확인 중 상태 유지 (먼저 로그인하게 두면 늦게 온 로그아웃 응답이 새 쿠키를 지울 수 있음)
+      if (api.isLogoutPending()) {
+        await api.logout() // 또 실패해도 오류를 던지지 않음, 표시가 남아 다음에 앱을 열 때 다시 시도
+        if (!check.cancelled) signOut()
+        return
+      }
       try {
         await api.refreshSession() // 쿠키로 새 통행증 발급 (실패하면 아래 catch)
         const me = await api.get<MeResponse>('/users/me') // 받은 통행증으로 내 정보 조회
