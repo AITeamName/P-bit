@@ -1,6 +1,6 @@
 # 환경변수 목록 — 서비스별 `.env` 키와 GitHub Secrets
  
-> 담당: 클라우드(INFRA) · 최종 수정: 2027-01-01
+> 담당: 클라우드(INFRA) · 최종 수정: 2027-01-02
 > 출처: 백엔드 기술기획서 v1.1 3.2, LLM 모델 설계서 v1.0, 저장소의 `.env.example` 파일들
  
 ## 0. 비밀값 규칙 (꼭 지킬 것)
@@ -19,12 +19,12 @@
  
 | 키 | 구분 | 필수 | 설명 | local 예시 |
 | --- | --- | --- | --- | --- |
-| `SPRING_PROFILES_ACTIVE` | 📝 | ✅ | `local` · `dev` · `prod` (테스트 환경 Render는 `dev`) | `local` |
+| `SPRING_PROFILES_ACTIVE` | 📝 | ✅ | `local` · `dev` · `prod` (테스트 환경 Render는 `dev`, 베타는 `prod`) | `local` |
 | `DB_NAME` | 📝 | ✅ (local만) | DB 이름. docker-compose의 PostgreSQL 컨테이너와 기본 `DB_URL`에 쓰인다 | `pbit` |
 | `DB_URL` | 📝 | | JDBC 주소. **`application-local.yml`에서만 읽음.** 없으면 `jdbc:postgresql://localhost:5432/${DB_NAME}` | `jdbc:postgresql://localhost:5432/pbit` |
 | `DB_USERNAME` | 📝 | ✅ (local만) | DB 사용자. local 전용 | `pbit` |
 | `DB_PASSWORD` | 🔑 | ✅ (local만) | DB 비밀번호. local 전용 | (로컬 전용 값) |
-| `SPRING_DATASOURCE_URL` | 📝 | ✅ (local 외) | JDBC 주소. 테스트 환경은 Neon **direct 연결**(pooling off), `jdbc:postgresql://<host>/neondb?sslmode=require` | — |
+| `SPRING_DATASOURCE_URL` | 📝 | ✅ (local 외) | JDBC 주소. 테스트 환경과 베타는 Neon **direct 연결**(pooling off), `jdbc:postgresql://<host>/neondb?sslmode=require` | — |
 | `SPRING_DATASOURCE_USERNAME` | 📝 | ✅ (local 외) | DB 사용자 | — |
 | `SPRING_DATASOURCE_PASSWORD` | 🔑 | ✅ (local 외) | DB 비밀번호 | — |
 | `PORT` | 📝 | ✅ (Render) | Render가 트래픽을 보낼 포트. 앱 기본 포트와 맞춘다 | `8080` |
