@@ -188,7 +188,7 @@ erDiagram
 | id | UUID | PK | N | gen_random_uuid() | 회원 ID (Java가 생성) |
 | email | VARCHAR(255) | UNIQUE | N | | 이메일 (탈퇴 시 마스킹) |
 | password_hash | VARCHAR(100) | | Y | | BCrypt. GOOGLE 가입자 NULL |
-| nickname | VARCHAR(20) | UNIQUE | N | | 2~20자 (코드 포인트 기준). NFC로 정규화해 저장, 보이지 않는 서식·제어 문자 불가 |
+| nickname | VARCHAR(20) | UNIQUE | N | | 2~20자 (코드 포인트 기준). NFC로 정규화해 저장, 보이지 않는 문자 불가 (서식·제어 문자, 한글 채움 문자 등. U+FE0F는 이모지 바로 뒤만 허용) |
 | provider | VARCHAR(10) | CHECK | N | 'LOCAL' | LOCAL / GOOGLE |
 | provider_id | VARCHAR(100) | | Y | | Google sub |
 | domain | VARCHAR(20) | CHECK | Y | | MARKETING / STUDY / CODING / CREATIVE / ETC |
