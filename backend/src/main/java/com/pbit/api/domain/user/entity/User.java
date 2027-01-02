@@ -3,6 +3,9 @@ package com.pbit.api.domain.user.entity;
 import java.time.Instant;
 import java.util.UUID;
 
+import com.pbit.api.global.error.BusinessException;
+import com.pbit.api.global.error.ErrorCode;
+
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -104,6 +107,16 @@ public class User {
 
 	public boolean isDeleted() {
 		return deletedAt != null;
+	}
+
+	// 온보딩 시작 때 고른 AI 사용 목적·자기신고 레벨. 온보딩을 마치기 전에는 다시 골라도 덮어쓴다
+	public void chooseOnboardingProfile(Domain domain, SelfReportedLevel selfReportedLevel, Instant now) {
+		if (onboardingCompleted) {
+			throw new BusinessException(ErrorCode.ONBOARDING_ALREADY_COMPLETED);
+		}
+		this.domain = domain;
+		this.selfReportedLevel = selfReportedLevel;
+		this.updatedAt = now;
 	}
 
 }

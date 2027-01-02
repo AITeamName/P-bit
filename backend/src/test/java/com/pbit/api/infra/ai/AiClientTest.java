@@ -50,6 +50,7 @@ import com.pbit.api.infra.ai.dto.request.AssembleAfterRequest;
 import com.pbit.api.infra.ai.dto.response.AnalyzeResponse;
 import com.pbit.api.infra.ai.dto.response.AssembleAfterResponse;
 import com.pbit.api.infra.ai.dto.response.FallbackResponse;
+import com.pbit.api.infra.ai.dto.response.TaskResponse;
 
 // FastAPI를 MockRestServiceServer로 대신한다. DB·네트워크 없이 실행된다 (interfaces.md 4·5·6장)
 @ExtendWith(OutputCaptureExtension.class)
@@ -192,6 +193,54 @@ class AiClientTest {
 		AssembleAfterResponse response = aiClient.assembleAfter(assembleAfterRequest(), KEY);
 
 		assertThat(response.elementFlagsAfter()).isNull();
+		server.verify();
+	}
+
+	@Test
+	void 과제_조회는_GET으로_보내고_Idempotency_Key를_보내지_않는다() {
+		server.expect(once(), requestTo(BASE_URL + "/v1/tasks/marketing"))
+				.andExpect(method(HttpMethod.GET))
+				.andExpect(header("X-Internal-Token", "test-internal-token"))
+				.andExpect(header("X-Request-Id", "req-1"))
+				.andExpect(headerDoesNotExist("Idempotency-Key"))
+				.andRespond(withSuccess("""
+						{"meta":{"request_id":"req-1","rubric_version":"v1.0"},
+						 "domain":"marketing",
+						 "task":{"task_id":"fixed_marketing_001","situation":"상황 문구"}}
+						""", MediaType.APPLICATION_JSON));
+
+		TaskResponse response = aiClient.getTask(Domain.MARKETING);
+
+		assertThat(response.domain()).isEqualTo(Domain.MARKETING);
+		assertThat(response.task().taskId()).isEqualTo("fixed_marketing_001");
+		assertThat(response.task().situation()).isEqualTo("상황 문구");
+		server.verify();
+	}
+
+	@Test
+	void 과제_조회가_UNSUPPORTED_DOMAIN이면_재시도하지_않고_INTERNAL_ERROR() {
+		server.expect(once(), requestTo(BASE_URL + "/v1/tasks/etc"))
+				.andRespond(withStatus(HttpStatus.BAD_REQUEST).contentType(MediaType.APPLICATION_JSON)
+						.body(error("UNSUPPORTED_DOMAIN", "")));
+
+		assertThatThrownBy(() -> aiClient.getTask(Domain.ETC))
+				.isInstanceOfSatisfying(BusinessException.class,
+						e -> assertThat(e.getErrorCode()).isEqualTo(ErrorCode.INTERNAL_ERROR));
+		server.verify();
+	}
+
+	@Test
+	void 과제_조회도_503이면_1번_재시도한다() {
+		server.expect(once(), requestTo(BASE_URL + "/v1/tasks/study"))
+				.andRespond(withStatus(HttpStatus.SERVICE_UNAVAILABLE).contentType(MediaType.APPLICATION_JSON)
+						.body(error("RUBRIC_NOT_LOADED", "")));
+		server.expect(once(), requestTo(BASE_URL + "/v1/tasks/study"))
+				.andRespond(withSuccess("""
+						{"meta":{"request_id":"req-1","rubric_version":"v1.0"},"domain":"study",
+						 "task":{"task_id":"fixed_study_001","situation":"s"}}
+						""", MediaType.APPLICATION_JSON));
+
+		assertThat(aiClient.getTask(Domain.STUDY).task().taskId()).isEqualTo("fixed_study_001");
 		server.verify();
 	}
 

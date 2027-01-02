@@ -6,13 +6,14 @@ import { AuthContext } from './authContext.ts'
 import type { AuthStatus, Session } from './authContext.ts'
 
 // 서버 "내 정보 조회" 응답에서 읽는 값 (?: 없을 수 있음)
-type MeResponse = { userId?: string; onboardingCompleted?: boolean }
+type MeResponse = { userId?: string; nickname?: string; onboardingCompleted?: boolean }
 
 // children: 안쪽 화면들 (이 화면들이 로그인 상태를 사용)
 export function AuthProvider({ children }: { children: ReactNode }) {
   // 바뀌면 화면이 다시 그려지는 값
   const [status, setStatus] = useState<AuthStatus>('loading') // 처음에는 확인 중
   const [userId, setUserId] = useState<string | null>(null)
+  const [nickname, setNickname] = useState<string | null>(null)
   const [onboardingCompleted, setOnboardingCompleted] = useState(false)
 
   // 로그인 성공 시 호출
@@ -20,17 +21,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signIn = useCallback((session: Session) => {
     api.setAccessToken(session.accessToken) // 이후 요청에 자동 첨부되도록 통신 도구에 저장
     setUserId(session.userId)
+    setNickname(null) // 로그인·가입 응답에는 닉네임이 없어서 아래 효과가 따로 조회
     setOnboardingCompleted(session.onboardingCompleted)
     setStatus('authenticated')
   }, [])
 
-  // 로그아웃, 로그인이 풀렸을 때 호출 (저장한 값 모두 비움)
+  // 화면의 로그인 상태 비우기 (로그아웃, 로그인이 풀렸을 때 호출)
   const signOut = useCallback(() => {
     api.clearAccessToken()
     setUserId(null)
+    setNickname(null)
     setOnboardingCompleted(false)
     setStatus('anonymous')
   }, [])
+
+  // 사용자가 로그아웃할 때 호출
+  // 서버 응답을 기다린 뒤 상태를 비움 (기다리는 동안 새로 로그인해서 받은 쿠키가 지워지는 문제 방지)
+  const logout = useCallback(async () => {
+    await api.logout() // 실패해도 오류를 던지지 않음
+    signOut()
+  }, [signOut])
 
   // 로그인이 풀리면 (재발급 실패, 쓸 수 없는 토큰) signOut을 실행하도록 통신 도구에 등록
   useEffect(() => {
@@ -54,6 +64,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (check.cancelled) return // 그 사이 취소됐으면 중단 (사라진 화면의 상태를 바꾸는 오류 방지)
         // 주의: 응답에 이 값이 없어도 오류 없이 null/false로 넘어감
         setUserId(me.userId ?? null)
+        setNickname(me.nickname ?? null)
         setOnboardingCompleted(me.onboardingCompleted === true)
         setStatus('authenticated')
       } catch (error) {
@@ -75,11 +86,29 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }, [signOut])
 
+  // 로그인·가입 직후 헤더에 보여 줄 닉네임 조회 (새로고침 복구 때는 위에서 이미 저장됨)
+  useEffect(() => {
+    if (status !== 'authenticated' || nickname !== null) return
+    const check = { cancelled: false } // 그사이 로그아웃하면 결과를 버리기 위한 표시
+    ;(async () => {
+      try {
+        const me = await api.get<MeResponse>('/users/me')
+        if (!check.cancelled) setNickname(me.nickname ?? null)
+      } catch (error) {
+        // 닉네임이 없어도 로그인 상태는 유지 (로그인이 풀린 경우는 통신 도구가 처리)
+        if (!check.cancelled) console.error('닉네임을 불러오지 못했습니다', error)
+      }
+    })()
+    return () => {
+      check.cancelled = true
+    }
+  }, [status, userId, nickname])
+
   // 보관함에 넣을 값 묶음 (useMemo: 안의 값이 바뀔 때만 새로 생성)
   // 매번 새로 만들면 안쪽 화면 전체가 불필요하게 다시 그려짐
   const value = useMemo(
-    () => ({ status, userId, onboardingCompleted, signIn, signOut }),
-    [status, userId, onboardingCompleted, signIn, signOut],
+    () => ({ status, userId, nickname, onboardingCompleted, signIn, logout }),
+    [status, userId, nickname, onboardingCompleted, signIn, logout],
   )
   // 보관함에 값을 넣어 안쪽 화면(children)이 꺼내 쓰게 함
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

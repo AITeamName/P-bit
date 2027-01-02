@@ -72,14 +72,14 @@
 | Google 인증 결과 | 302 이동 |
 | --- | --- |
 | 기존 Google 회원 | `{WEB}/auth/callback?code=...` |
-| 신규 | `{WEB}/join/nickname?signupToken=...` |
+| 신규 | `{WEB}/join/terms?signupToken=...` (약관 동의 → 닉네임 입력 순서. 웹이 `signupToken`을 닉네임 화면으로 넘긴다) |
 | 같은 이메일의 이메일 가입(LOCAL) 회원이 있음 | `{WEB}/login?error=email_exists` |
 | 실패·취소·이메일 미인증·탈퇴 회원 | `{WEB}/login?error=oauth_failed` |
 
 | 다음 호출 | 보내는 값 | 결과 |
 | --- | --- | --- |
 | `POST /auth/oauth/exchange` | `code` (60초, 1회용) | 로그인과 같다. 본문에 Access, `Set-Cookie`로 Refresh |
-| `POST /auth/oauth/signup` | `signupToken` (10분, 1회용), `nickname`, `agreements` | 가입과 같다. 201, 본문에 Access, `Set-Cookie`로 Refresh |
+| `POST /auth/oauth/signup` | `signupToken` (10분, 1회용. 약관 동의·닉네임 입력 시간 포함), `nickname`, `agreements` | 가입과 같다. 201, 본문에 Access, `Set-Cookie`로 Refresh |
 
 - 기존 회원은 이메일이 아니라 Google 고유 ID로 찾는다.
 - `code`와 `signupToken`은 의미 없는 랜덤 문자열이다. 주소에 실리므로 개인정보를 넣지 않는다.
@@ -138,6 +138,7 @@
 | `EMAIL_DUPLICATED` | 409 | 이미 사용 중인 이메일이에요. | 가입 시 이메일 중복 |
 | `NICKNAME_DUPLICATED` | 409 | 이미 사용 중인 닉네임이에요. | 가입 시 닉네임 중복 |
 | `SESSION_STATE_INVALID` | 409 | 진행 순서가 맞지 않아요. 처음부터 다시 시도해주세요. | 코칭 세션의 단계 순서 위반, 이미 끝난 세션 |
+| `ONBOARDING_ALREADY_COMPLETED` | 409 | 이미 온보딩을 마쳤어요. | 온보딩을 마친 회원이 온보딩 시작을 다시 호출 |
 | `PROMPT_TOO_SHORT` | 422 | 프롬프트를 조금만 더 적어주세요. | 프롬프트가 너무 짧음. 기준은 `interfaces.md` 3.10 |
 | `AI_RATE_LIMITED` | 429 | 잠시 후 다시 시도해주세요. | AI 서버 사용량 한도 초과. `Retry-After` 헤더(초)를 같이 보낸다 |
 | `INTERNAL_ERROR` | 500 | 잠시 후 다시 시도해주세요. | 예상하지 못한 서버 오류 |
@@ -177,3 +178,5 @@
 | 2026-12-01 | 에러 코드 `SESSION_STATE_INVALID` 추가 (KAN-89) | 백엔드(BE) |
 | 2026-12-02 | 2.5 `client=web` 설명 추가 (KAN-68 리뷰) | 백엔드(BE) |
 | 2026-12-10 | AI 연동 에러 코드 4개(`PROMPT_TOO_SHORT`, `AI_RATE_LIMITED`, `AI_INVALID_RESPONSE`, `AI_UNAVAILABLE`)와 3.3 `fallback` 추가 (KAN-90) | 백엔드(BE) |
+| 2026-12-13 | 에러 코드 `ONBOARDING_ALREADY_COMPLETED` 추가 (KAN-91) | 백엔드(BE) |
+| 2026-12-26 | 2.5 Google 신규 회원 이동 주소를 `/join/terms`로 변경 (KAN-110) | 백엔드(BE) |

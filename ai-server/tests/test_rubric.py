@@ -4,6 +4,7 @@
 망가뜨린 복사본은 테스트마다 임시 디렉터리에 만든다 (저장소에 잘못된 루브릭 fixture를 두지 않는다).
 """
 
+import re
 import shutil
 from collections.abc import Callable
 from pathlib import Path
@@ -13,7 +14,9 @@ import pytest
 import yaml
 from pydantic import ValidationError
 
+from src.schemas.ambiguity import AmbiguityRule
 from src.services.rubric import (
+    AMBIGUITY_FILE,
     LEVELS_FILE,
     RUBRIC_ROOT,
     STRUCTURE_FILE,
@@ -57,6 +60,41 @@ def test_load_v1_0() -> None:
     assert rubric.structure.attribute_map["tone"] is None
 
 
+def test_load_v1_0_ambiguity() -> None:
+    ambiguity = load_rubric(VERSION).ambiguity
+
+    # 카테고리 키는 응답 hits[].rule 값이다 (interfaces.md 3.12)
+    assert set(ambiguity.categories) == set(AmbiguityRule)
+    assert ambiguity.categories[AmbiguityRule.DELEGATION].weight == "high"
+    assert ambiguity.categories[AmbiguityRule.VAGUE_REFERENCE].weight == "low"
+    assert "적당히" in ambiguity.categories[AmbiguityRule.DELEGATION].terms
+
+    # exception·cancel_patterns는 vague_quantity에만 있다 (model-design.md 6.1)
+    quantity = ambiguity.categories[AmbiguityRule.VAGUE_QUANTITY]
+    assert quantity.exception == ("핵심만 간단하게",)
+    assert len(quantity.cancel_patterns) == 2
+    assert ambiguity.categories[AmbiguityRule.HEDGE].exception == ()
+    assert ambiguity.categories[AmbiguityRule.HEDGE].cancel_patterns == ()
+
+    assert [pattern.category for pattern in ambiguity.patterns] == [
+        AmbiguityRule.VAGUE_QUANTITY,
+        AmbiguityRule.HEDGE,
+        AmbiguityRule.DELEGATION,
+        AmbiguityRule.VAGUE_QUANTITY,
+    ]
+
+
+def test_ambiguity_regexes_are_compiled_with_multiline() -> None:
+    ambiguity = load_rubric(VERSION).ambiguity
+    regexes = [pattern.regex for pattern in ambiguity.patterns]
+    regexes += list(ambiguity.categories[AmbiguityRule.VAGUE_QUANTITY].cancel_patterns)
+
+    # 정규식은 re.MULTILINE만 켠다 (model-design.md 6.3)
+    assert all(isinstance(regex, re.Pattern) for regex in regexes)
+    assert all(regex.flags & re.MULTILINE for regex in regexes)
+    assert not any(regex.flags & (re.IGNORECASE | re.DOTALL | re.VERBOSE) for regex in regexes)
+
+
 def test_loaded_rubric_is_read_only() -> None:
     rubric = load_rubric(VERSION)
 
@@ -91,6 +129,16 @@ def _set(*path: str | int, value: Any) -> Mutation:
 def _rename_level(data: dict[str, Any]) -> None:
     table = data["thresholds"]["default"]
     table["expert"] = table.pop("advanced")
+
+
+def _rename_category(data: dict[str, Any]) -> None:
+    categories = data["categories"]
+    categories["vague_tone"] = categories.pop("vague_reference")
+
+
+def _drop_hedge_category(data: dict[str, Any]) -> None:
+    # 계약에는 있는 키지만 사전에서 빠짐 → hedge 패턴이 가리킬 카테고리가 없다
+    del data["categories"]["hedge"]
 
 
 INVALID_CASES: list[tuple[str, Path, Mutation]] = [
@@ -139,6 +187,24 @@ INVALID_CASES: list[tuple[str, Path, Mutation]] = [
         LEVELS_FILE,
         _set("thresholds", "default", "advanced", value=7),
     ),
+    ("모호표현 카테고리 키가 계약에 없음", AMBIGUITY_FILE, _rename_category),
+    ("weight 값 오류", AMBIGUITY_FILE, _set("categories", "hedge", "weight", value="medium")),
+    ("terms 비어 있음", AMBIGUITY_FILE, _set("categories", "hedge", "terms", value=[])),
+    ("term이 빈 문자열", AMBIGUITY_FILE, _set("categories", "hedge", "terms", 0, value="")),
+    (
+        "exception이 빈 문자열",
+        AMBIGUITY_FILE,
+        _set("categories", "vague_quantity", "exception", 0, value=""),
+    ),
+    ("카테고리에 정의하지 않은 키", AMBIGUITY_FILE, _set("categories", "hedge", "note", value="x")),
+    ("패턴 정규식 컴파일 실패", AMBIGUITY_FILE, _set("patterns", 0, "regex", value="(좀|약간")),
+    (
+        "cancel_patterns 정규식 컴파일 실패",
+        AMBIGUITY_FILE,
+        _set("categories", "vague_quantity", "cancel_patterns", 0, value="[0-9"),
+    ),
+    ("패턴 category가 계약에 없음", AMBIGUITY_FILE, _set("patterns", 1, "category", value="tone")),
+    ("패턴 category가 사전에 없음", AMBIGUITY_FILE, _drop_hedge_category),
 ]
 
 
@@ -169,8 +235,24 @@ def test_missing_version_dir_raises(tmp_path: Path) -> None:
         load_rubric("v0.0", root=tmp_path)
 
 
+def test_missing_ambiguity_file_raises(rubric_root: Path) -> None:
+    (rubric_root / VERSION / AMBIGUITY_FILE).unlink()
+
+    with pytest.raises(RubricLoadError):
+        load_rubric(VERSION, root=rubric_root)
+
+
 def test_missing_levels_file_raises(rubric_root: Path) -> None:
     (rubric_root / VERSION / LEVELS_FILE).unlink()
+
+    with pytest.raises(RubricLoadError):
+        load_rubric(VERSION, root=rubric_root)
+
+
+def test_non_utf8_file_raises(rubric_root: Path) -> None:
+    # UTF-8이 아닌 파일(예: CP949로 저장)도 RubricLoadError여야 앱이 뜬다 (PR 72 리뷰)
+    path = rubric_root / VERSION / AMBIGUITY_FILE
+    path.write_bytes(path.read_text(encoding="utf-8").encode("cp949"))
 
     with pytest.raises(RubricLoadError):
         load_rubric(VERSION, root=rubric_root)
