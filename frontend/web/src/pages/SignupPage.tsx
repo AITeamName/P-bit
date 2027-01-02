@@ -10,8 +10,7 @@ import { Button, Header, TextField } from '../components'
 import Text from '../i18n/Text.tsx'
 import { t } from '../i18n/messages.ts'
 import { useAuth } from '../stores/authContext.ts'
-import { checkEmailFormat, checkNicknameFormat, checkPasswordConfirm, checkPasswordFormat } from './signupRules.ts'
-import type { TermsAgreedState } from './TermsPage.tsx'
+import { checkEmailFormat, checkNicknameFormat, checkPasswordConfirm, checkPasswordFormat, readAgreedState } from './signupRules.ts'
 import './SignupPage.css'
 
 type FieldName = 'email' | 'nickname' | 'password' | 'passwordConfirm'
@@ -29,13 +28,6 @@ type FieldState =
 
 const IDLE: FieldState = { status: 'idle' }
 const FIELDS: FieldName[] = ['email', 'nickname', 'password', 'passwordConfirm']
-
-// 약관 화면이 넘긴 값인지 확인 (주소 직접 입력·새로고침이면 없음)
-function readAgreedState(state: unknown): TermsAgreedState | null {
-  if (typeof state !== 'object' || state === null) return null
-  const agreements = (state as { agreements?: unknown }).agreements
-  return Array.isArray(agreements) ? (state as TermsAgreedState) : null
-}
 
 export default function SignupPage() {
   const location = useLocation()
